@@ -2,7 +2,30 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
-## 2026-11-29: local build 0.22.0+filmscan (not published)
+## 2026-11-29: v0.22.0-filmscan
+
+**Published** from `d64d71f1` (packages built from `4d6db30d`; only the release notes tooling differs): .deb, Windows
+and macOS ZIPs, diff, patch series, SHA256SUMS and five new screenshots. The successor of `.17`.
+
+**Contents:** upstream `v0.22.0`; the update check asks this fork's releases. See the entry below.
+
+**Testing**
+- The checks in the entry below.
+- The maintainer tested the Windows build.
+- Mac test on Apple silicon (run 46225509210): all app checks ok, CPU exports identical to Linux, GPU within 1 level,
+  4889 tests passed, 0 failed (the GPU memory test included). Intel was not run.
+- The .deb's command-line tool reports `0.22.0+filmscan` and zaps the synthetic negatives.
+- The downloaded packages match SHA256SUMS. The local build with a pretended `.17` is offered `0.22.0-filmscan`.
+
+**Open: the update prompt on loose binaries**
+- A binary outside the package managers' folders (a copy in `~/.local/bin`, an own build copied elsewhere) counts as
+  self-updating to craft-update. It shows "Update and Restart" and an error that the release has no `.tar.gz` for the
+  platform; nothing is installed.
+- By craft-update's code, the published packages show "Download": the .deb lives under `/usr/lib`, the Windows build is
+  unsigned, the macOS app's bundle id differs. Not tried with the installed packages.
+- Never attach a platform `.tar.gz` to a release while this holds.
+
+## 2026-11-29: local build 0.22.0+filmscan
 
 **What**
 - The app now looks for updates in this fork's releases and offers the download page; it installs nothing itself
