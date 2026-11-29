@@ -89,7 +89,13 @@ since=""
 if [[ -n "$prev" ]]; then
   while IFS=$'\t' read -r hash email subject; do
     since+="$(line "$hash" "$email" "$subject")"$'\n'
-  done < <(git -C "$ROOT" log --reverse --no-merges --format='%H%x09%ae%x09%s' "$prev..$REF" ${not_up[@]+"${not_up[@]}"})
+  done < <(git -C "$ROOT" log --reverse --no-merges --format='%H%x09%ae%x09%s' "$prev..$REF" "^$BASE" ${not_up[@]+"${not_up[@]}"})
+fi
+
+# A new upstream release since the previous release of this build gets one line: its commits are not ours.
+base_line=""
+if [[ -n "$prev" ]] && ! git -C "$ROOT" merge-base --is-ancestor "$BASE" "$prev"; then
+  base_line="- Now based on [LightCraft $BASE](https://github.com/$UPSTREAM/releases/tag/$BASE); see its release notes for upstream's changes."$'\n'
 fi
 
 # Upstream's commits after the tag that this build contains (see UP above).
@@ -107,8 +113,8 @@ if [[ -n "$UP" ]]; then
 fi
 
 since_block=""
-if [[ -n "$since$up_line" ]]; then
-  since_block="## What's new since ${prev:-$BASE}"$'\n\n'"$up_line$since"$'\n'
+if [[ -n "$since$base_line$up_line" ]]; then
+  since_block="## What's new since ${prev:-$BASE}"$'\n\n'"$base_line$up_line$since"$'\n'
 fi
 
 # macOS and Windows builds, when fetch-builds.sh downloaded them for this version.
@@ -232,6 +238,6 @@ $ours_build
 ## Not changed
 
 Everything else is LightCraft $BASE as released${up_also}: see its
-[release notes](https://github.com/$UPSTREAM/releases/tag/$BASE). The in-app update check still reports official
-releases.
+[release notes](https://github.com/$UPSTREAM/releases/tag/$BASE). The in-app update check asks for newer releases of this build, not for official ones, and only
+offers their download page.
 EOF
