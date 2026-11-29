@@ -85,6 +85,8 @@ tags or pushes anything.
 4. Finish the changes that go into the packages: the code, `docs/` and `README-package.md`. `README.md` can wait.
 5. Run the tests:
    - `cargo xtask ci`. The one expected failure is `xtask version::tests::the_real_manifest_has_a_valid_version`.
+     On the local machine, run nothing else that needs much memory (VMs, a second build or test run): the GPU test
+     `running_out_of_device_memory_falls_back_without_stopping_the_gpu` takes most of the system's memory.
    - `cargo test -p lightcraft-gpu --test it gpu_matches_cpu`.
    - The Zap! check on real scans (`zap_on_real_scans`, ignored by default).
 6. Build: `packaging/fotofieber/build-deb.sh`. For macOS and Windows, push the branch to `fotofieber` (with the

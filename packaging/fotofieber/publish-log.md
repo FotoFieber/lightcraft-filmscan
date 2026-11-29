@@ -2,6 +2,26 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-11-29: local build 0.22.0+filmscan (not published)
+
+**What**
+- The app now looks for updates in this fork's releases and offers the download page; it installs nothing itself
+  (`05be2e650`). Releases up to `.17` still ask upstream and so offer the official version.
+- Merged upstream `v0.22.0` (`6d0e69a5f`). New after `4d838140`: the version, a profile fix for nightly builds and
+  nightly CI and packaging. Only `Cargo.toml` and `Cargo.lock` conflicted (the version); the two rustls versions stay.
+- Convert Negative is not in 0.22.0. #3985-#3987 and #3623 are open with unchanged heads; #4504 is mergeable.
+- Installed as `~/.local/bin/lightcraft-cn`. No .deb, nothing pushed.
+
+**Testing**
+- fmt, clippy, parity, layers, assets, roots, wasm, `gpu_matches_cpu` and Zap! on the London scans passed.
+- Tests of the workspace and doctests: 6887 passed, 4 failed. One is the known version test. Two engine tests (smart
+  previews) and one import thumbnail test passed in three further runs on their own.
+- One test was left out: `running_out_of_device_memory_falls_back_without_stopping_the_gpu`. It holds GPU memory until
+  none is left, which on an integrated GPU is the system's memory (about 71 of 94 GB here). Together with a VM and a
+  second test run this had ended the desktop session. Don't run it beside other memory users.
+- Update offer in the release build, against GitHub: `.10` (pretended) is offered `.17`, `0.22.0+filmscan` nothing.
+- The Mac test's last change (the pretended version in `test-app.sh`) has not run on a Mac yet.
+
 ## 2026-11-28: v0.21.1-filmscan.17
 
 **Published** from `fa4dbe02` (packages built from `1cbc797c`; only `README.md` differs): .deb, Windows and macOS
