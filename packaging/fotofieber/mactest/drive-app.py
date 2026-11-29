@@ -72,6 +72,16 @@ def dismiss(widget):
         request("ui.clickWidget", {"id": widget})
 
 
+def dismiss_notices():
+    """Acknowledge message boxes, one after the other. Without a usable graphics chip the app shows
+    some at start, on top of the welcome tour."""
+    for _ in range(5):
+        settle()
+        if "button:noticeOk" not in json.dumps(request("ui.widgets", {"filter": "button:noticeOk"})):
+            return
+        request("ui.clickWidget", {"id": "button:noticeOk"})
+
+
 def shot(name):
     settle()
     request("ui.screenshot", {"path": str(out / f"{name}.png")})
@@ -79,9 +89,12 @@ def shot(name):
 
 time.sleep(5)
 shot("0-first-start")
-# Close what covers the photos on a first start: the welcome tour, then the lens profile offer.
+# Close what covers the photos on a first start: message boxes, the welcome tour, then the lens
+# profile offer.
+dismiss_notices()
 dismiss("button:welcomeSkip")
 dismiss("button:dialogCancel")
+dismiss_notices()
 shot("1-the-negative-scans")
 execute("library.selectAll")
 execute("develop.negativeZap", {"format": "35mm"})
