@@ -2,6 +2,18 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-11-29: local build 0.22.0+filmscan.1 (not published)
+
+**What**
+- The update prompt is opened by our own code and only offers the download page; craft-update runs the check and hears
+  of no release, so it cannot install. This closes the "Open" item of the entry below, from the next release on.
+- Installed as `~/.local/bin/lightcraft-cn`. Not pushed.
+
+**Testing**
+- fmt, clippy (ui-egui, desktop app), the ui-egui tests, wasm and layers passed; no full ci.
+- Release build run from a loose folder: a pretended `.17` is offered `0.22.0-filmscan` with "Download", its own
+  version nothing.
+
 ## 2026-11-29: v0.22.0-filmscan
 
 **Published** from `d64d71f1` (packages built from `4d6db30d`; only the release notes tooling differs): .deb, Windows

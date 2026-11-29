@@ -13,9 +13,15 @@ use craft_update::dialog::{CheckResultDialog, CheckResultResponse};
 #[cfg(not(target_arch = "wasm32"))]
 use craft_update::updater::{Action, Status, Updater};
 
+#[cfg(not(target_arch = "wasm32"))]
+use super::film_scan_feed::Offer;
+
 pub(crate) struct Runtime {
     #[cfg(not(target_arch = "wasm32"))]
     updater: Updater,
+    /// A newer Film Scan release and its prompt; the updater only runs the check.
+    #[cfg(not(target_arch = "wasm32"))]
+    offer: Offer,
     /// The desktop app turns the check at start on; tests and the web build leave it off.
     #[cfg(not(target_arch = "wasm32"))]
     startup_check: bool,
@@ -33,9 +39,13 @@ pub(crate) struct Runtime {
 
 impl Default for Runtime {
     fn default() -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        let offer = Offer::default();
         Self {
             #[cfg(not(target_arch = "wasm32"))]
-            updater: Updater::new(&crate::UPDATE_APP, env!("CARGO_PKG_VERSION")).with_source(super::film_scan_feed::source()),
+            updater: Updater::new(&crate::UPDATE_APP, env!("CARGO_PKG_VERSION")).with_source(offer.source()),
+            #[cfg(not(target_arch = "wasm32"))]
+            offer,
             #[cfg(not(target_arch = "wasm32"))]
             startup_check: false,
             #[cfg(not(target_arch = "wasm32"))]
@@ -72,7 +82,7 @@ impl LightcraftApp {
 pub(crate) fn blocks_input(app: &LightcraftApp) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        !crate::channel::is_nightly() && app.updates_rt.updater.prompt_open()
+        !crate::channel::is_nightly() && (app.updates_rt.updater.prompt_open() || app.updates_rt.offer.is_open())
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -144,7 +154,14 @@ pub(crate) fn show(app: &mut LightcraftApp, ctx: &egui::Context) {
         }
         // A found update opens the startup prompt and leaves the status idle, which ends the result dialog.
         let rt = &mut app.updates_rt;
-        if result_window_shows(rt.updater.status(), rt.updater.prompt_open()) {
+        if let Some(url) = rt.offer.show(ctx) {
+            ctx.open_url(egui::OpenUrl::new_tab(url));
+        }
+        // The updater heard of no release: its "up to date" must not show beside or after the offer.
+        if rt.offer.is_open() {
+            rt.updater.dismiss_status();
+        }
+        if result_window_shows(rt.updater.status(), rt.updater.prompt_open() || rt.offer.is_open()) {
             let dialog = CheckResultDialog::new(&crate::UPDATE_APP, env!("CARGO_PKG_VERSION"));
             match dialog.show(ctx, rt.updater.status()) {
                 CheckResultResponse::None => {}

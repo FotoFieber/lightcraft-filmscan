@@ -7,11 +7,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 /// LightCraft Film Scan as craft-update knows it, with its 128 px icon and accent colour, which
-/// the update prompt shows. The prompt offers the download of this fork's releases (see
-/// `dialogs/film_scan_feed.rs`) and nothing installs itself: the id and the default bundle id
-/// match none of the fork's packages (its macOS app is `ch.fotofieber.LightCraftFilmScan`, the
-/// Linux package lives under `/usr/lib`, the Windows build is unsigned). The fork's releases have
-/// no files craft-update could install, so keep it that way.
+/// the update prompt shows. The prompt offers the download of this fork's releases and nothing
+/// installs itself (see `dialogs/film_scan_feed.rs`).
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.lightcraft.png")),
