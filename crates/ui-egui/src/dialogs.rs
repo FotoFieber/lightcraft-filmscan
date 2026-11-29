@@ -36,6 +36,8 @@ use slideshow_export::slideshow_export_body;
 
 pub mod credits;
 pub mod faces;
+#[cfg(not(target_arch = "wasm32"))]
+mod film_scan_feed;
 pub mod import;
 pub mod keymap;
 pub mod lightroom_destination;

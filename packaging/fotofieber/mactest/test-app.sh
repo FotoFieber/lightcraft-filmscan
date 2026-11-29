@@ -58,7 +58,9 @@ python3 -I "$here/make-negative.py" "$out/scans" >/dev/null
 check "Zap! and export on the CPU" env LIGHTCRAFT_CONFIG_DIR="$work/cli-config" LIGHTCRAFT_GPU=0 "$here/convert.sh" "$cli" "$out/scans" "$out/cli-cpu"
 check "Zap! and export on the GPU" env LIGHTCRAFT_CONFIG_DIR="$work/cli-config" "$here/convert.sh" "$cli" "$out/scans" "$out/cli-gpu"
 
-"$bin" --no-demo --control "$port" "$out"/scans/*.png >"$out/app.log" 2>&1 &
+# A version no release is newer than: an update offer would cover what drive-app.py has to click,
+# whenever the tested build is not the latest release.
+ARTCRAFT_LAUNCHER_PRETEND_VERSION=999.0.0 "$bin" --no-demo --control "$port" "$out"/scans/*.png >"$out/app.log" 2>&1 &
 pid=$!
 check "app answers on its control port and converts the scans" python3 -I "$here/drive-app.py" "$port" "$out/app"
 for _ in $(seq 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done

@@ -13,6 +13,9 @@
 >   Windows (x64) and for macOS (Apple silicon and Intel), on the
 >   [releases page](https://github.com/FotoFieber/lightcraft-filmscan/releases); each release names the upstream version it
 >   is based on and lists every change, commit by commit. See [Downloads](#downloads).
+> - **Updates:** the app looks for newer releases of this build, not of the official LightCraft, and offers to open
+>   their download page; it installs nothing by itself. (Releases up to 0.21.1+filmscan.17 still offer the official
+>   version: choose "Later".)
 > - **Use at your own risk.** This is an unofficial playground build, without any warranty (see the licences).
 >   The Windows and macOS builds are made on GitHub's machines and are not signed. Each release's notes say
 >   which of its builds the maintainer has tried. Keep backups of your photos.
