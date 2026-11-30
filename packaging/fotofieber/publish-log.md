@@ -2,6 +2,27 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-11-30: local build 0.22.0+filmscan.2 (not published)
+
+**Upstream**
+- Merged `main` `746a147b`: six commits after the `v0.22.0` base. The desktop app's nightly profile handling moved
+  to `craft-nightly` (new dependency from craft-libs); the rest is nightly CI and Linux packaging. No release after
+  `v0.22.0`. Merged without conflicts.
+- Convert Negative is not in `main`. #3985-#3987 (`2404f941`, `a529bdb2`, `a9d3c229`) and #3623 are open, conflicting,
+  heads unchanged. On 2026-11-25 @smyrgeorge allowed @manueldeprada to take the series on; @manueldeprada cannot push
+  to those branches yet. The new `manueldeprada/cr-2-main` holds the same patches as `cr-2-pipeline`, rebased: nothing
+  to take in.
+- To watch: #4866 replaces `▸` with `→` in interface strings; our menu path texts may need the same.
+- `nightly.yml` now runs daily at 04:00 UTC. Its jobs require the upstream repository, so on the fork they are skipped.
+
+**Testing**
+- fmt, clippy and tests of the desktop app (130 passed), layers, assets and roots passed. No full ci: only the
+  desktop app's code changed.
+- The release build starts with a scratch library and settings folder, renders on the GPU and opens the control port.
+- Installed as `~/.local/bin/lightcraft-cn`. No .deb, nothing pushed.
+
+**Recommendation:** no release for this alone; it changes nothing for users of a stable build.
+
 ## 2026-11-29: local build 0.22.0+filmscan.1 (not published)
 
 **What**
