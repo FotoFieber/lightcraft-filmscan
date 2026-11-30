@@ -2,6 +2,25 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-11-30: v0.22.0-filmscan.2
+
+**Published** from `2e35a1ba` (packages built from `a8e1bd40`; only the release notes tooling differs): .deb, Windows
+and macOS ZIPs, diff, patch series, SHA256SUMS and five screenshots. The successor of `v0.22.0-filmscan`.
+
+**Contents:** upstream `main` up to `746a147b`; our own download-only update prompt. See the two entries below.
+
+**Testing**
+- fmt, clippy, layers, assets, parity, roots, wasm, `gpu_matches_cpu` and Zap! on the London scans passed.
+- Tests of the workspace on Linux: 6878 passed, 2 failed, the GPU memory test left out. One failure is the known version
+  test; `smart_previews_from_an_older_look_fit_are_refreshed` passed three times on its own.
+- The .deb's command-line tool reports `0.22.0+filmscan.2` and zaps the synthetic negatives.
+- The maintainer ran the local Linux build. The Windows build was not tried.
+- Mac test on Intel (run 46469410252): all app checks ok, CPU exports identical to Linux, GPU within 1 level. The Rust
+  tests have no result: after about 96 minutes GitHub lost contact with the runner.
+- No Apple silicon run: three runs got no runner (46466226745, 46469406264, 46479202435).
+- The downloaded packages match SHA256SUMS. A local build with the previous version pretended is offered
+  `0.22.0-filmscan.2` with "Download", its own version nothing.
+
 ## 2026-11-30: local build 0.22.0+filmscan.2 (not published)
 
 **Upstream**
