@@ -369,14 +369,14 @@ mod config_tests {
     #[test]
     fn film_scan_has_its_own_settings_folder() {
         use crate::flavor::{FILM_SCAN, STANDARD};
-        let vars = [("HOME", "/user"), ("APPDATA", "/roaming"), ("XDG_CONFIG_HOME", "/xdg")];
+        let vars = [("HOME", "/user"), ("APPDATA", "C:/roaming"), ("XDG_CONFIG_HOME", "/xdg")];
         let get = |name: &str| vars.iter().find_map(|(key, value)| (*key == name).then(|| OsString::from(value)));
         let film = |platform| config_dir_as(&FILM_SCAN, platform, get, || None);
         assert_eq!(film(Platform::Mac), Some(PathBuf::from("/user/Library/Application Support/LightCraft Film Scan")));
-        assert_eq!(film(Platform::Windows), Some(PathBuf::from("/roaming/LightCraft Film Scan")));
+        assert_eq!(film(Platform::Windows), Some(PathBuf::from("C:/roaming/LightCraft Film Scan")));
         assert_eq!(film(Platform::Other), Some(PathBuf::from("/xdg/lightcraft-filmscan")));
         let standard = config_dir_as(&STANDARD, Platform::Windows, get, || None);
-        assert_eq!(standard, Some(PathBuf::from("/roaming/LightCraft")));
+        assert_eq!(standard, Some(PathBuf::from("C:/roaming/LightCraft")));
         let overridden =
             config_dir_as(&FILM_SCAN, Platform::Windows, |name| (name == "LIGHTCRAFT_CONFIG_DIR").then(|| OsString::from("own")), || None);
         assert_eq!(overridden, Some(PathBuf::from("own")));
