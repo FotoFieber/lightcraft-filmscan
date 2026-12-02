@@ -90,6 +90,9 @@ pub struct ImportDialog {
     /// Film scans: when the import is done, the photos it added are selected and Zap!… asks for
     /// its choices for them.
     pub zap: bool,
+    /// Copy or Move: a backup folder ("" = none) that gets a verified copy of each file, under the
+    /// same folders and name as in the destination (the `backup` param of `library.import`).
+    pub backup: String,
     /// Per candidate: the library already has it in Recently Deleted ([`ImportDialog::set_trashed`]).
     pub trashed: Vec<bool>,
     /// What to do with those: `restore` (the default: the photo comes back with its edits), `fresh`
