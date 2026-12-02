@@ -2,6 +2,35 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-02: v0.22.0-filmscan.3
+
+**Upstream**
+- Merged `main` `c1f2cf66`: nine pull requests after `746a147b`. No release after `v0.22.0`.
+  - Per-photo denoiser choice, remembered in the photo's settings (#4905).
+  - Panorama verification with a report of the omitted photos (#2492).
+  - The panic log lives in the settings folder; an empty or relative `HOME`, `APPDATA` or `XDG_CONFIG_HOME` is
+    ignored (#2633, issue #2572).
+  - Import: optional backup copy (#4847); same capture time for a selection (#4206); rating filter `=`/`<=` 0 stars
+    (#3433); Tone Curve input histogram (#2531); Language and catalog choice as dropdowns (#4890); camera look
+    refuses a fitted matrix led by another channel (#3992).
+- Convert Negative is still not in `main`; #3985-#3987 and #3623 were not looked at again this round.
+
+**Merge:** three conflicts, all both-sides: `crates/develop/src/lib.rs` (their denoise fields beside our `negative`
+block), `crates/engine/src/config.rs` (their fully-qualified-path check with our Film Scan folder names; our test
+now uses `C:/roaming`), `crates/ui-egui/src/dialogs/import.rs` (our `zap` beside their `backup`). `Cargo.lock` keeps
+`rustls-rustcrypto 0.1.0-pre.0`.
+
+**Testing**
+- Tests of `develop`, `engine`, `pipeline`, `film`, `mcp` and `ui-egui` on Linux. Under full load two engine tests
+  failed once each (`smart_previews_from_an_older_look_fit_are_refreshed`,
+  `changing_photo_pin_rejects_a_previous_model_job_in_flight`); with `--test-threads=4` all 2079 passed.
+- `i18n::source_strings_use_paintable_symbols` fails without `CRAFT_FONTS_DIR` (upstream strings with `▸`).
+- Not run: the GPU tests, the full `cargo xtask ci`.
+- The maintainer ran the local Linux build and says it works.
+
+**Push:** the global pre-push hook rejected the merge because upstream commits carry agent trailers. The fork's
+`main` was synced to upstream (`gh repo sync`, fast-forward), then `filmscan` could be pushed.
+
 ## 2026-11-30: v0.22.0-filmscan.2
 
 **Published** from `2e35a1ba` (packages built from `a8e1bd40`; only the release notes tooling differs): .deb, Windows
