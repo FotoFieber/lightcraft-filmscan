@@ -4,6 +4,9 @@ One entry per release, check or study, newest first. The procedure is in [publis
 
 ## 2026-12-03: v0.22.0-filmscan.4
 
+**Published** from `b1aa500c` (packages built from `6fd708d7`; only the release tooling differs): .deb, Windows and
+macOS ZIPs, diff, patch series, SHA256SUMS and five screenshots.
+
 **Upstream**
 - Merged `main` `57de0abe`: the UI port to the Craft framework (#4750) and what came in before it since `c1f2cf66`.
   No release after `v0.22.0`. `10b363c53` (#5033, wait for a GPU warm-up when quitting) came after the build was
