@@ -2,6 +2,35 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-03: v0.22.0-filmscan.4
+
+**Upstream**
+- Merged `main` `57de0abe`: the UI port to the Craft framework (#4750) and what came in before it since `c1f2cf66`.
+  No release after `v0.22.0`. `10b363c53` (#5033, wait for a GPU warm-up when quitting) came after the build was
+  tested and is not in it.
+- Convert Negative is still not in `main`. #3985-#3987 (`2404f941`, `a529bdb2`, `a9d3c229`) and #3623 (`b0797a9b`)
+  are open and conflicting, heads unchanged; so are `manueldeprada/cr-2-pipeline` (`f84a8499`), `cr-3-engine`
+  (`4c800191`) and `cr-4-panel` (`bc02c044`). On 2026-12-03 a reviewer asked for a rebase of #3985.
+
+**Compared with `filmscan`: our parts moved to the new framework**
+- The Film Scan panel, the Zap! dialog and "Then Zap!" in Import use the framework's dropdowns and checkboxes.
+- The panel's Zap! lists have captions and fold away, closed by default; Zap! and UnZap! stay visible.
+- About uses the framework's dialog, without the ArtCraft and Discord links.
+
+**Testing**
+- `cargo xtask ci` on Linux: fmt, clippy, heif and the tests passed except the known version test; parity, layers,
+  assets, roots and wasm were run one by one and passed. `gpu_matches_cpu` and Zap! on the London scans passed.
+- Without the corpus and model files, 170 tests passed without running their checks.
+- UI tests need `LC_ALL=C`: seven number-field tests fail under `de_DE`, on plain upstream too.
+- `import_copy_with_a_backup_folder` (upstream) fails when the machine is slow: its toast expires before the test
+  reads it. `preview_limit::in_the_loupe::a_drag_*` fails now and then under full load and passes alone.
+- The maintainer ran the local Linux build and says it works well.
+
+**Size:** the program grew by about 32 MB without symbols, mostly `craft_ui_contract` generics. The local build of
+`.3` had been built without the craft-fonts; the published packages had them.
+
+**Recommendation:** release.
+
 ## 2026-12-02: v0.22.0-filmscan.3
 
 **Upstream**

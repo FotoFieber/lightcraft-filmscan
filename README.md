@@ -643,7 +643,7 @@ LightCraft: the menu entry is **LightCraft Film Scan**, the commands are `lightc
 `lightcraft-filmscan-cli`, and it keeps its own settings (`~/.config/lightcraft-filmscan`) and its own library
 (`~/Pictures/LightCraft Film Scan Library`), so the official LightCraft never opens photos with film settings it
 doesn't know. `LIGHTCRAFT_CONFIG_DIR` and `LIGHTCRAFT_LIBRARY` choose other folders. Help ▸ Check for Updates
-reports official releases.
+looks for newer releases of this build and offers their download page.
 
 **Windows:** unzip and start `lightcraft-filmscan.exe` in the folder **LightCraft Film Scan**. It is not signed, so
 SmartScreen asks first: **More info ▸ Run anyway**. Settings: `%APPDATA%\LightCraft Film Scan`; library:
