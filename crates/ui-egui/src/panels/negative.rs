@@ -16,7 +16,7 @@ use super::right::header;
 use crate::LightcraftApp;
 use crate::icons::Icon;
 use crate::theme::Tokens;
-use crate::widgets::{divider, text_button};
+use crate::widgets::{divider, flyout_row, text_button};
 
 /// The Simple panel's sliders.
 const SIMPLE: [&str; 6] = ["negative.exposure", "negative.brightness", "negative.contrast", "negative.temp", "negative.tint", "negative.saturation"];
@@ -190,7 +190,7 @@ pub(crate) fn zap_choice(ui: &mut egui::Ui, key: &str, label: &str, tip: &str, c
 }
 
 /// Zap!: find the picture, straighten and crop to it and take the film base from the rebate (one
-/// undo step), with its choices below, each over the whole width under its label.
+/// undo step), with its choices folded away below, each over the whole width under its label.
 fn zap_row(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     padded(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -209,6 +209,16 @@ fn zap_row(app: &mut LightcraftApp, ui: &mut egui::Ui) {
                 app.toast(ui.ctx(), e);
             }
         });
+    });
+    // folded as the Edit panel folds Curve or Color Mixer: Zap! uses the choices either way
+    let open = app.ui.flyout_open("zapOptions");
+    if flyout_row(ui, "zapOptions", "Zap! Options", Icon::Sliders, open).clicked() {
+        app.ui.toggle_flyout("zapOptions");
+    }
+    if !open {
+        return;
+    }
+    padded(ui, |ui| {
         let formats: Vec<(&str, &str)> = FORMATS.iter().map(|f| (f.0, f.1)).collect();
         let u = &mut app.ui;
         for (key, label, tip, current, options) in [

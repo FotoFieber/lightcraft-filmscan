@@ -57,6 +57,10 @@ fn zap_crops_to_the_frame_with_the_panels_choices_and_undoes_in_one_step() {
     let r = h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
     assert_eq!(r["ok"], true, "{r}");
     h.settle(SETTLE);
+    assert!(!h.app.widgets.iter().any(|(id, _)| id == "combo:negative-zapMargin"), "Zap!'s choices start folded");
+    let r = h.request("ui.clickWidget", json!({"id": "flyout:zapOptions"}), T);
+    assert_eq!(r["ok"], true, "{r}");
+    h.settle(SETTLE);
     for w in [
         "button:negative-zap",
         "combo:negative-zapMargin",
@@ -347,6 +351,10 @@ fn the_film_scan_panel_fits_the_right_panel() {
     assert_eq!(r["ok"], true, "{r}");
     h.settle(SETTLE);
     assert_eq!(h.app.ui.right, RightPanel::Negative);
+    // Zap!'s choices unfolded, so their widths are checked too
+    let r = h.request("ui.clickWidget", json!({"id": "flyout:zapOptions"}), T);
+    assert_eq!(r["ok"], true, "{r}");
+    h.settle(SETTLE);
     // Advanced shows every row: the film base, the Tone / Color / White Balance choices
     let r = h.request("ui.clickWidget", json!({"id": "button:negativeMode-advanced"}), T);
     assert_eq!(r["ok"], true, "{r}");
