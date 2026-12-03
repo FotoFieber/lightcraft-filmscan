@@ -24,7 +24,9 @@ One entry per release, check or study, newest first. The procedure is in [publis
 - UI tests need `LC_ALL=C`: seven number-field tests fail under `de_DE`, on plain upstream too.
 - `import_copy_with_a_backup_folder` (upstream) fails when the machine is slow: its toast expires before the test
   reads it. `preview_limit::in_the_loupe::a_drag_*` fails now and then under full load and passes alone.
-- The maintainer ran the local Linux build and says it works well.
+- The maintainer ran the local Linux build and says it works well. The Windows build was not tried.
+- Mac app test of the packages built from `6fd708d7` passed on Apple silicon (run 47120738095) and Intel (run
+  47120742789), without the Rust tests.
 
 **Size:** the program grew by about 32 MB without symbols, mostly `craft_ui_contract` generics. The local build of
 `.3` had been built without the craft-fonts; the published packages had them.
