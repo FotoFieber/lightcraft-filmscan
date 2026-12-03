@@ -542,10 +542,21 @@ fn body_inner(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDialog) 
     });
     // (every mode: a folder of film scans added in place is the usual way)
     field(ui, "Film Scan", |ui| {
-        let r = ui
-            .checkbox(&mut d.zap, crate::i18n::tr("Then Zap!…"))
-            .on_hover_text(crate::i18n::tr("When the import is done, Zap!… asks for its choices for the photos it added"));
-        register(ui, "check:importZap", r.rect);
+        use craft::ui::choice::Checkbox;
+        use craft::ui::contract::{Bind, Props as _, Show as _};
+        // a measuring or disabled run edits a copy only
+        let mut zap = d.zap;
+        let shown = Checkbox::new(Bind::bound(&mut zap))
+            .id_salt("importZap")
+            .label(crate::i18n::tr("Then Zap!…").to_owned())
+            .tooltip(crate::i18n::tr("When the import is done, Zap!… asks for its choices for the photos it added").to_owned())
+            .show(ui);
+        if !ui.is_sizing_pass() && !craft::ui::runtime::measure::active(ui.ctx()) {
+            if ui.is_enabled() {
+                d.zap = zap;
+            }
+            crate::widgets::register_response("check:importZap", shown.response.rect, &shown.response);
+        }
     });
     field(ui, "Preset", |ui| {
         // "" is no preset; a preset that has gone shows as None until another is chosen

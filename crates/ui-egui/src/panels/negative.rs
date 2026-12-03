@@ -16,7 +16,7 @@ use super::right::header;
 use crate::LightcraftApp;
 use crate::icons::Icon;
 use crate::theme::Tokens;
-use crate::widgets::{divider, register, text_button};
+use crate::widgets::{divider, text_button};
 
 /// The Simple panel's sliders.
 const SIMPLE: [&str; 6] = ["negative.exposure", "negative.brightness", "negative.contrast", "negative.temp", "negative.tint", "negative.saturation"];
@@ -74,30 +74,67 @@ fn set(app: &mut LightcraftApp, ui: &egui::Ui, p: Value) {
     }
 }
 
-/// A labelled dropdown of `options` (value, label) plus "From Preset" (the empty value) when
-/// `from_preset` names what the preset uses; picking one sets `key`. The row wraps, like Zap!'s, so a
-/// long "From Preset (…)" never widens the panel; one too long for a row of its own is cut short.
-fn choice(app: &mut LightcraftApp, ui: &mut egui::Ui, key: &str, label: &str, current: &str, options: &[(&str, &str)], from_preset: Option<&str>) {
+/// The width of a row's label in the panel; its dropdown takes the rest.
+const LABEL_W: f32 = 104.0;
+
+/// A framework dropdown (`Select`) named `label` over `entries` (value, shown text), `width` wide
+/// and registered as `combo:{key}`. As [`crate::widgets::select`], with a tooltip. Returns the value
+/// picked in this pass when it differs from `current`.
+fn pick(ui: &mut egui::Ui, key: &str, label: &str, tip: Option<&str>, current: &str, entries: &[(&str, String)], width: f32) -> Option<String> {
+    use craft::ui::contract::{Bind, Entry, Props as _, Show as _};
+    use craft::ui::pickers::Select;
+    let name = format!("combo:{key}");
+    let entries: Vec<Entry<String>> = entries.iter().map(|(value, text)| Entry::new((*value).to_string(), text.clone())).collect();
+    let mut select = Select::new(label.to_owned(), Bind::given(current.to_string()), entries.as_slice()).id_salt(("lc-select", &name));
+    if let Some(tip) = tip {
+        select = select.tooltip(tip.to_owned());
+    }
+    let (_, rect) = ui.allocate_space(vec2(width.min(ui.available_width()).max(1.0), 24.0));
+    let shown = select.show_at(ui, rect);
+    // a sizing or measuring run registers no name and takes no pick
+    if ui.is_sizing_pass() || craft::ui::runtime::measure::active(ui.ctx()) {
+        return None;
+    }
+    crate::widgets::register_response(name, shown.response.rect, &shown.response);
+    shown.events.committed().cloned().filter(|next| ui.is_enabled() && next != current)
+}
+
+/// A panel row: `label`, then the dropdown of `entries`. Beside the label when its longest entry
+/// fits there, else below it over the whole width, so no entry is ever cut short.
+fn row<R>(ui: &mut egui::Ui, label: &str, entries: &[(&str, String)], add: impl FnOnce(&mut egui::Ui, f32) -> R) -> R {
     let t = Tokens::get(ui.ctx());
-    let shown = match (current, from_preset) {
-        ("", Some(p)) => format!("{} ({})", tr("From Preset"), tr(p)),
-        (v, _) => tr(options.iter().find(|(k, _)| *k == v).map_or("From Preset", |(_, l)| *l)).to_string(),
-    };
-    padded(ui, |ui| {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(tr(label)).font(t.font(13.0)).color(t.text_dim));
-            let r = crate::widgets::dropdown_within(ui, &format!("negative-{key}"), &shown, t.font(14.0), t.text_label, ui.max_rect().width());
-            egui::Popup::menu(&r).show(|ui| {
-                if from_preset.is_some() && ui.selectable_label(current.is_empty(), tr("From Preset")).clicked() {
-                    set(app, ui, json!({ key: "" }));
-                }
-                for (value, name) in options {
-                    if ui.selectable_label(current == *value, tr(name)).clicked() {
-                        set(app, ui, json!({ key: value }));
-                    }
-                }
-            });
+    let text = |s: &str| egui::RichText::new(s).font(t.font(13.0)).color(t.text_dim);
+    let longest = entries.iter().map(|(_, e)| ui.painter().layout_no_wrap(e.clone(), t.font(13.0), t.text_label).size().x).fold(0.0_f32, f32::max);
+    // the room the dropdown's padding and chevron take beside its text
+    if ui.available_width() - LABEL_W - ui.spacing().item_spacing.x < longest + 36.0 {
+        ui.label(text(label));
+        let width = ui.available_width();
+        return add(ui, width);
+    }
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_W, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(LABEL_W);
+            ui.label(text(label));
         });
+        let width = ui.available_width();
+        add(ui, width)
+    })
+    .inner
+}
+
+/// A dropdown of `options` (value, label) setting `key` of the conversion, plus "From Preset" (the
+/// empty value) when `from_preset` names what the preset uses.
+fn choice(app: &mut LightcraftApp, ui: &mut egui::Ui, key: &str, label: &str, current: &str, options: &[(&str, &str)], from_preset: Option<&str>) {
+    let mut entries: Vec<(&str, String)> = Vec::new();
+    if let Some(p) = from_preset {
+        entries.push(("", format!("{} ({})", tr("From Preset"), tr(p))));
+    }
+    entries.extend(options.iter().map(|(value, name)| (*value, tr(name).to_string())));
+    padded(ui, |ui| {
+        let picked = row(ui, tr(label), &entries, |ui, w| pick(ui, &format!("negative-{key}"), tr(label), None, current, &entries, w));
+        if let Some(value) = picked {
+            set(app, ui, json!({ key: value }));
+        }
     });
 }
 
@@ -142,27 +179,19 @@ fn picker_row(app: &mut LightcraftApp, ui: &mut egui::Ui, tool: &str, label: &st
     });
 }
 
-/// A small dropdown of `options` (value, label) for a Zap! choice kept in the UI state.
-pub(crate) fn zap_choice(ui: &mut egui::Ui, key: &str, tip: &str, current: &mut String, options: &[(&str, &str)]) {
-    let t = Tokens::get(ui.ctx());
-    let shown = options.iter().find(|(v, _)| *v == current.as_str()).or(options.first()).map_or("", |(_, l)| *l);
-    let max = ui.max_rect().width();
-    // as tall as a dialog row when measured too: the framework sizes a dialog in a measuring pass, where the row
-    // would otherwise be only as tall as the dropdown and the footer would cover the last row
-    ui.set_min_height(24.0);
-    let r = crate::widgets::dropdown_within(ui, key, tr(shown), t.font(13.0), t.text_label, max).on_hover_text(tr(tip));
-    egui::Popup::menu(&r).show(|ui| {
-        for (value, name) in options {
-            if ui.selectable_label(current == value, tr(name)).clicked() {
-                *current = (*value).to_string();
-            }
-        }
-    });
+/// A dropdown of `options` (value, label) for a Zap! choice kept in the UI state.
+pub(crate) fn zap_choice(ui: &mut egui::Ui, key: &str, label: &str, tip: &str, current: &mut String, options: &[(&str, &str)], width: f32) {
+    let entries: Vec<(&str, String)> = options.iter().map(|(value, name)| (*value, tr(name).to_string())).collect();
+    // an unknown value shows as the first, which is what `develop.negativeZap` then does
+    let shown = options.iter().find(|(v, _)| *v == current.as_str()).or(options.first()).map_or("", |(v, _)| *v);
+    if let Some(value) = pick(ui, key, crate::i18n::tr(label), Some(tr(tip)), shown, &entries, width) {
+        *current = value;
+    }
 }
 
 /// Zap!: find the picture, straighten and crop to it and take the film base from the rebate (one
-/// undo step), with where the crop sits and the film format beside it. The rows wrap: a row wider
-/// than the panel would widen its contents and push the sliders' values out of sight.
+/// undo step), with its choices below, one over the whole width each (their values name them; the
+/// label is for screen readers and the tooltip says what they do).
 fn zap_row(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     padded(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -180,16 +209,31 @@ fn zap_row(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             {
                 app.toast(ui.ctx(), e);
             }
-            let formats: Vec<(&str, &str)> = FORMATS.iter().map(|f| (f.0, f.1)).collect();
-            zap_choice(ui, "negative-zapMargin", "Where the crop sits on the frame's edge", &mut app.ui.negative_zap_margin, &MARGINS);
-            zap_choice(ui, "negative-zapFormat", "The film format, for an edge the scan doesn't show", &mut app.ui.negative_zap_format, &formats);
         });
-        ui.horizontal_wrapped(|ui| {
-            let tip = "Whether the crop keeps 35 mm film's sprocket holes";
-            zap_choice(ui, "negative-zapSprockets", tip, &mut app.ui.negative_zap_sprockets, &SPROCKETS);
-            zap_choice(ui, "negative-zapStraighten", STRAIGHTEN_TIP, &mut app.ui.negative_zap_straighten, &STRAIGHTENS);
-            zap_choice(ui, "negative-zapFilm", "A black-and-white negative converts in grey, its film base taken from the rebate (a coloured one too, as on XP2); a slide is only cropped, never converted", &mut app.ui.negative_zap_film, &FILMS);
-        });
+        let formats: Vec<(&str, &str)> = FORMATS.iter().map(|f| (f.0, f.1)).collect();
+        let u = &mut app.ui;
+        for (key, label, tip, current, options) in [
+            ("negative-zapMargin", "Edge", "Where the crop sits on the frame's edge", &mut u.negative_zap_margin, &MARGINS[..]),
+            ("negative-zapFormat", "Format", "The film format, for an edge the scan doesn't show", &mut u.negative_zap_format, &formats[..]),
+            (
+                "negative-zapSprockets",
+                "Sprocket holes",
+                "Whether the crop keeps 35 mm film's sprocket holes",
+                &mut u.negative_zap_sprockets,
+                &SPROCKETS[..],
+            ),
+            ("negative-zapStraighten", "Straighten", STRAIGHTEN_TIP, &mut u.negative_zap_straighten, &STRAIGHTENS[..]),
+            (
+                "negative-zapFilm",
+                "Scanned",
+                "A black-and-white negative converts in grey, its film base taken from the rebate (a coloured one too, as on XP2); a slide is only cropped, never converted",
+                &mut u.negative_zap_film,
+                &FILMS[..],
+            ),
+        ] {
+            let width = ui.available_width();
+            zap_choice(ui, key, label, tip, current, options, width);
+        }
     });
 }
 
@@ -235,9 +279,14 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
     header(ui, "Film Scan");
     padded(ui, |ui| {
         let mut on = n.enabled;
-        let r = ui.checkbox(&mut on, tr("Film negative"));
-        register(ui, "check:negativeOn", r.rect);
-        if r.changed() {
+        use craft::ui::choice::Checkbox;
+        use craft::ui::contract::{Bind, Props as _, Show as _};
+        let shown = Checkbox::new(Bind::bound(&mut on)).id_salt("negativeOn").label(tr("Film negative").to_owned()).show(ui);
+        let real = !ui.is_sizing_pass() && !craft::ui::runtime::measure::active(ui.ctx());
+        if real {
+            crate::widgets::register_response("check:negativeOn", shown.response.rect, &shown.response);
+        }
+        if real && ui.is_enabled() && on != n.enabled {
             if !on {
                 put_selector_away(app);
             }
@@ -270,18 +319,11 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
         roll_row(app, ui, id, frames);
     }
     let preset = lightcraft_pipeline::negative::preset_of(&n);
+    let presets: Vec<(&str, String)> = PRESETS.iter().map(|p| (p.name, p.name.to_string())).collect();
     padded(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(tr("Film")).font(t.font(13.0)).color(t.text_dim));
-            let r = crate::widgets::dropdown(ui, "negative-preset", preset.name, t.font(14.0), t.text_label);
-            egui::Popup::menu(&r).show(|ui| {
-                for p in &PRESETS {
-                    if ui.selectable_label(p.name == preset.name, p.name).clicked() {
-                        set(app, ui, json!({"preset": p.name}));
-                    }
-                }
-            });
-        });
+        if let Some(name) = row(ui, tr("Film"), &presets, |ui, w| pick(ui, "negative-preset", tr("Film"), None, preset.name, &presets, w)) {
+            set(app, ui, json!({"preset": name}));
+        }
     });
     if n.advanced {
         picker_row(app, ui, "negBase", "Film Base", n.base, if n.measured.is_some() { "Measured" } else { "From Preset" });

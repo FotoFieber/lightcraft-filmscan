@@ -59,11 +59,11 @@ fn zap_crops_to_the_frame_with_the_panels_choices_and_undoes_in_one_step() {
     h.settle(SETTLE);
     for w in [
         "button:negative-zap",
-        "dropdown:negative-zapMargin",
-        "dropdown:negative-zapFormat",
-        "dropdown:negative-zapSprockets",
-        "dropdown:negative-zapStraighten",
-        "dropdown:negative-zapFilm",
+        "combo:negative-zapMargin",
+        "combo:negative-zapFormat",
+        "combo:negative-zapSprockets",
+        "combo:negative-zapStraighten",
+        "combo:negative-zapFilm",
     ] {
         assert!(h.app.widgets.iter().any(|(id, _)| id == w), "{w} on the panel");
     }
@@ -123,15 +123,15 @@ fn photo_zap_asks_for_its_choices_and_runs_with_them() {
     };
     assert_eq!((film.as_str(), format.as_str(), sprockets.as_str(), margin.as_str()), ("negative", "35mm", "remove", "inside"));
     for w in [
-        "dropdown:negativeZap-film",
-        "dropdown:negativeZap-format",
-        "dropdown:negativeZap-sprockets",
-        "dropdown:negativeZap-margin",
-        "dropdown:negativeZap-straighten",
+        "combo:negativeZap-film",
+        "combo:negativeZap-format",
+        "combo:negativeZap-sprockets",
+        "combo:negativeZap-margin",
+        "combo:negativeZap-straighten",
     ] {
         assert!(h.app.widgets.iter().any(|(id, _)| id == w), "{w} in the dialog");
     }
-    assert!(!h.app.widgets.iter().any(|(id, _)| id == "dropdown:negativeZap-roll"), "one photo is no roll");
+    assert!(!h.app.widgets.iter().any(|(id, _)| id == "combo:negativeZap-roll"), "one photo is no roll");
     assert_eq!(h.app.session.develop_of(id).unwrap(), before);
     // the holes kept this time
     *sprockets = "keep".into();
@@ -212,7 +212,7 @@ fn zap_as_one_roll_from_the_dialog_and_release_from_the_panel() {
     let r = h.request("ui.menu.invoke", json!({"command": "dialog.negativeZap"}), T);
     assert_eq!(r["ok"], true, "{r}");
     h.settle(SETTLE);
-    assert!(h.app.widgets.iter().any(|(id, _)| id == "dropdown:negativeZap-roll"), "several photos can be a roll");
+    assert!(h.app.widgets.iter().any(|(id, _)| id == "combo:negativeZap-roll"), "several photos can be a roll");
     let Some(crate::state::Dialog::NegativeZap { roll, .. }) = h.app.ui.dialog.as_mut() else { panic!("the Zap! dialog: {:?}", h.app.ui.dialog) };
     assert_eq!(roll, "single", "each on its own until asked");
     *roll = "roll".into();
@@ -263,7 +263,7 @@ fn zap_dialog_converts_black_and_white_negatives() {
     let Some(crate::state::Dialog::NegativeZap { film, .. }) = h.app.ui.dialog.as_mut() else { panic!("the Zap! dialog: {:?}", h.app.ui.dialog) };
     *film = "bw".into();
     h.settle(SETTLE);
-    assert!(h.app.widgets.iter().any(|(id, _)| id == "dropdown:negativeZap-roll"), "black-and-white negatives can be a roll");
+    assert!(h.app.widgets.iter().any(|(id, _)| id == "combo:negativeZap-roll"), "black-and-white negatives can be a roll");
     let r = h.request("ui.dialog.confirm", json!({}), T);
     assert_eq!(r["ok"], true, "{r}");
     assert!(crate::tasks::wait_for(&mut h.app, &egui::Context::default(), "Zap!", SETTLE));
@@ -365,8 +365,8 @@ fn the_film_scan_panel_fits_the_right_panel() {
                 .filter(|(id, _)| id.contains("negative") && !["panel:", "film:", "icon:"].iter().any(|p| id.starts_with(p)))
                 .collect();
             assert!(ours.iter().any(|(id, _)| id == "sliderValue:negative.exposure"), "{language} {width}: the sliders are drawn");
-            assert!(ours.iter().any(|(id, _)| id == "dropdown:negative-zapFilm"), "{language} {width}: Zap!'s choices are drawn");
-            assert!(ours.iter().any(|(id, _)| id == "dropdown:negative-tone"), "{language} {width}: the Advanced rows are drawn");
+            assert!(ours.iter().any(|(id, _)| id == "combo:negative-zapFilm"), "{language} {width}: Zap!'s choices are drawn");
+            assert!(ours.iter().any(|(id, _)| id == "combo:negative-tone"), "{language} {width}: the Advanced rows are drawn");
             for (id, r) in &ours {
                 assert!(r.right() <= panel.right() + 0.5, "{language} {width}: {id} {r:?} sticks out of the panel {panel:?}");
             }

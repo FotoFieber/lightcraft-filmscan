@@ -1607,29 +1607,28 @@ fn label_names_body(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, dlg:
 /// The body of the Zap! dialog: what was scanned, the film format, the sprocket holes and where the
 /// crop sits, for every selected photo.
 fn negative_zap_body(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, dlg: &mut Dialog) {
+    // the width of the dialog's dropdowns
+    const W: f32 = 240.0;
     use crate::panels::negative::{FILMS, MARGINS, ROLLS, SPROCKETS, STRAIGHTEN_TIP, STRAIGHTENS, zap_choice};
     let Dialog::NegativeZap { film, format, sprockets, margin, straighten, roll } = dlg else { return };
     let n = app.session.selected().len();
     ui.label(egui::RichText::new(crate::i18n::tr_format!("{n} photo{}", if n == 1 { "" } else { "s" }, n = n)).color(t.text_dim));
     let formats: Vec<(&str, &str)> = lightcraft_pipeline::negative_frame::FORMATS.iter().map(|f| (f.0, f.1)).collect();
     field(ui, "Film", |ui| {
-        zap_choice(
-            ui,
-            "negativeZap-film",
-            "A black-and-white negative converts in grey, its film base taken from the rebate (a coloured one too, as on XP2); a slide is only cropped, never converted",
-            film,
-            &FILMS,
-        )
+        let tip = "A black-and-white negative converts in grey, its film base taken from the rebate (a coloured one too, as on XP2); a slide is only cropped, never converted";
+        zap_choice(ui, "negativeZap-film", "Film", tip, film, &FILMS, W)
     });
-    field(ui, "Format", |ui| zap_choice(ui, "negativeZap-format", "The film format, for an edge the scan doesn't show", format, &formats));
+    field(ui, "Format", |ui| {
+        zap_choice(ui, "negativeZap-format", "Format", "The film format, for an edge the scan doesn't show", format, &formats, W)
+    });
     field(ui, "Sprocket holes", |ui| {
-        zap_choice(ui, "negativeZap-sprockets", "Whether the crop keeps 35 mm film's sprocket holes", sprockets, &SPROCKETS)
+        zap_choice(ui, "negativeZap-sprockets", "Sprocket holes", "Whether the crop keeps 35 mm film's sprocket holes", sprockets, &SPROCKETS, W)
     });
-    field(ui, "Edge", |ui| zap_choice(ui, "negativeZap-margin", "Where the crop sits on the frame's edge", margin, &MARGINS));
-    field(ui, "Straighten", |ui| zap_choice(ui, "negativeZap-straighten", STRAIGHTEN_TIP, straighten, &STRAIGHTENS));
+    field(ui, "Edge", |ui| zap_choice(ui, "negativeZap-margin", "Edge", "Where the crop sits on the frame's edge", margin, &MARGINS, W));
+    field(ui, "Straighten", |ui| zap_choice(ui, "negativeZap-straighten", "Straighten", STRAIGHTEN_TIP, straighten, &STRAIGHTENS, W));
     if n > 1 && film != "slide" {
         let tip = "As one roll: the film base and levels are measured on all the photos together, so they match; a photo scanned differently is measured on its own";
-        field(ui, "Color", |ui| zap_choice(ui, "negativeZap-roll", tip, roll, &ROLLS));
+        field(ui, "Color", |ui| zap_choice(ui, "negativeZap-roll", "Color", tip, roll, &ROLLS, W));
     }
 }
 
