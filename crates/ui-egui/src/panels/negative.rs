@@ -190,8 +190,7 @@ pub(crate) fn zap_choice(ui: &mut egui::Ui, key: &str, label: &str, tip: &str, c
 }
 
 /// Zap!: find the picture, straighten and crop to it and take the film base from the rebate (one
-/// undo step), with its choices below, one over the whole width each (their values name them; the
-/// label is for screen readers and the tooltip says what they do).
+/// undo step), with its choices below, each over the whole width under its label.
 fn zap_row(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     padded(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
@@ -231,6 +230,8 @@ fn zap_row(app: &mut LightcraftApp, ui: &mut egui::Ui) {
                 &FILMS[..],
             ),
         ] {
+            let t = Tokens::get(ui.ctx());
+            ui.label(egui::RichText::new(crate::i18n::tr(label)).font(t.font(13.0)).color(t.text_dim));
             let width = ui.available_width();
             zap_choice(ui, key, label, tip, current, options, width);
         }
