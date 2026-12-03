@@ -107,9 +107,7 @@ fn config_dir_as(
     match platform {
         Platform::Mac => folder("HOME").map(|h| h.join("Library/Application Support").join(names.settings)),
         Platform::Windows => folder("APPDATA").map(|a| a.join(names.settings)),
-        Platform::Other => folder("XDG_CONFIG_HOME")
-            .or_else(|| folder("HOME").map(|h| h.join(".config")))
-            .map(|c| c.join(names.settings_xdg)),
+        Platform::Other => folder("XDG_CONFIG_HOME").or_else(|| folder("HOME").map(|h| h.join(".config"))).map(|c| c.join(names.settings_xdg)),
     }
 }
 

@@ -147,6 +147,9 @@ pub(crate) fn zap_choice(ui: &mut egui::Ui, key: &str, tip: &str, current: &mut 
     let t = Tokens::get(ui.ctx());
     let shown = options.iter().find(|(v, _)| *v == current.as_str()).or(options.first()).map_or("", |(_, l)| *l);
     let max = ui.max_rect().width();
+    // as tall as a dialog row when measured too: the framework sizes a dialog in a measuring pass, where the row
+    // would otherwise be only as tall as the dropdown and the footer would cover the last row
+    ui.set_min_height(24.0);
     let r = crate::widgets::dropdown_within(ui, key, tr(shown), t.font(13.0), t.text_label, max).on_hover_text(tr(tip));
     egui::Popup::menu(&r).show(|ui| {
         for (value, name) in options {
