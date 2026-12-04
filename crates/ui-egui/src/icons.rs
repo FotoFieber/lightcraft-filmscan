@@ -111,6 +111,8 @@ pub enum Icon {
     /// Convert Negative: a frame of film with sprocket holes along the top and the bottom, its
     /// picture half filled (dark and light swapped).
     FilmNegative,
+    /// Map pin / Location marker.
+    MapPin,
     /// A render failed: a triangle with an exclamation mark.
     Warning,
     /// A virtual copy: a page with a folded corner.
@@ -235,6 +237,11 @@ fn paint_with(p: &Painter, rect: Rect, icon: Icon, color: Color32, turn: Option<
             // outer arc of the disc, then the inner arc of the bite, meeting at the horns
             pen.arc(10.0, 10.0, 6.5, 2.9, 263.8);
             pen.arc(13.4, 6.4, 5.0, 214.9, 51.8);
+        }
+        MapPin => {
+            pen.circle(10.0, 7.5, 4.0);
+            pen.line(&[(6.5, 9.5), (10.0, 17.0), (13.5, 9.5)]);
+            pen.circle(10.0, 7.5, 1.5);
         }
         Search => {
             pen.circle(8.5, 8.5, 5.0);
