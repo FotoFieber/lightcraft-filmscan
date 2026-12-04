@@ -1,7 +1,8 @@
 > [!IMPORTANT]
-> This is LightCraft Film Scan, a modified LightCraft by FotoFieber, not an official release: a playground for Linux
-> users to explore film development features that may come to LightCraft in the future. Downloads (one `.deb` for x86_64
-> Linux), building this branch, where its changes come from and where to report problems: see [README.md](README.md).
+> This is LightCraft Film Scan, a modified LightCraft by FotoFieber, not an official release: a playground for Linux,
+> Windows and macOS users to explore film development features that may come to LightCraft in the future. Downloads
+> (a `.deb` for x86_64 Linux, ZIPs for Windows and macOS), building this branch, where its changes come from and
+> where to report problems: see [README.md](README.md).
 > The sections below describe the original LightCraft and its official downloads.
 
 <h1 align="center">LightCraft</h1>

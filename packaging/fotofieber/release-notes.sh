@@ -168,9 +168,9 @@ This is **not an official LightCraft release**. It is based on
 contributors (MIT OR Apache-2.0)${up_intro}, plus the changes listed below. Report problems with this build
 [here](https://github.com/$FORK/issues), not upstream.
 
-**Why this fork exists:** it is a playground for Linux users to explore film development features (turning negative
-and slide scans into positives, Zap!, the roll mode) and to give feedback on them, before they may come to
-LightCraft itself. What proves useful is meant to go upstream; once LightCraft ships these features, the official
+**Why this fork exists:** it is a playground for Linux, Windows and macOS users to explore film development features
+(turning negative and slide scans into positives, Zap!, the roll mode) and to give feedback on them, before they may
+come to LightCraft itself. What proves useful is meant to go upstream; once LightCraft ships these features, the official
 version is the one to use.
 
 ${since_block}## Download
