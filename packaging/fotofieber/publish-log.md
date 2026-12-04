@@ -4,6 +4,9 @@ One entry per release, check or study, newest first. The procedure is in [publis
 
 ## 2026-12-04: v0.22.0-filmscan.5
 
+**Published** from `ccf3499c` (packages built from `a5a4c7d1`; only the release tooling differs): .deb, Windows and
+macOS ZIPs, diff, patch series, SHA256SUMS and five screenshots.
+
 Released on the maintainer's word the same day as the local build below; upstream had not moved since.
 
 - Packages built from `a5a4c7d1`: .deb, Windows and macOS ZIPs. The synthetic HEIC file renders with the .deb's
