@@ -190,7 +190,10 @@ LightCraft: menu entry **LightCraft Film Scan**, commands \`lightcraft-filmscan\
 settings (\`~/.config/lightcraft-filmscan\`) and its own library (\`~/Pictures/LightCraft Film Scan Library\`), so the
 official LightCraft never opens photos with film settings it doesn't know. \`LIGHTCRAFT_CONFIG_DIR\` and
 \`LIGHTCRAFT_LIBRARY\` choose other folders.
-Built on Ubuntu 22.04 with Rust, HEIC/HEIF support and the craft-fonts CJK faces, like the official packages.
+Built on Ubuntu 22.04 with Rust and the craft-fonts CJK faces, like the official packages.
+
+**HEIC/HEIF:** every package of this release (Linux, Windows and macOS) is built with support for opening HEIC/HEIF
+photos.
 
 ${other_install}
 ${shots:+## Screenshots

@@ -48,6 +48,12 @@ if ! same_source "$built"; then
   echo "error: $DEB was not built from this source (built from '${built:-?}'); rebuild" >&2
   exit 1
 fi
+# Every package opens HEIC/HEIF, and the release notes say so. The feature is chosen on each build command; the
+# Linux one is upstream's file, so a merge could drop it unnoticed.
+for f in packaging/linux/package.sh packaging/fotofieber/build-macos.sh packaging/fotofieber/build-windows.ps1; do
+  grep -q 'lightcraft/heif,lightcraft-cli/heif' "$ROOT/$f" ||
+    { echo "error: $f no longer builds with HEIC/HEIF (--features lightcraft/heif,lightcraft-cli/heif)" >&2; exit 1; }
+done
 # Public commits carry only the address chosen for this build.
 if git -C "$ROOT" log --format='%ae%n%ce' "$BASE..HEAD" | grep -q '@fotofieber.ch' &&
    git -C "$ROOT" log --format='%ae%n%ce' "$BASE..HEAD" | grep '@fotofieber.ch' | grep -qv '^lightcraft@fotofieber.ch$'; then
