@@ -2,7 +2,16 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
-## 2026-12-04: local build 0.22.0+filmscan.5 (not published)
+## 2026-12-04: v0.22.0-filmscan.5
+
+Released on the maintainer's word the same day as the local build below; upstream had not moved since.
+
+- Packages built from `a5a4c7d1`: .deb, Windows and macOS ZIPs. The synthetic HEIC file renders with the .deb's
+  command-line tool.
+- Mac app test passed on Apple silicon (run 47255038549) and Intel (run 47255041811), without the Rust tests.
+- The Windows build was not tried.
+
+## 2026-12-04: local build 0.22.0+filmscan.5
 
 **Upstream**
 - Merged `main` `6c544331`: the Map view with geotagging (#4243), process V17 for Apple ProRAW (#4196), the GPU

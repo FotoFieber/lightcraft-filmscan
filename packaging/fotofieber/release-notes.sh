@@ -134,8 +134,8 @@ if [[ -n "$other_install" ]]; then
   platforms=""
   [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-macos-universal.zip" ]] && platforms="macOS"
   [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-windows-x64.zip" ]] && platforms+="${platforms:+ and }Windows"
-  # What was tried for 0.22.0+filmscan.4: the app test on a GitHub Intel Mac and an Apple silicon Mac
-  # (fotofieber-mactest.yml, 2026-12-03, runs 47120742789 and 47120738095), without the Rust tests.
+  # What was tried for 0.22.0+filmscan.5: the app test on a GitHub Intel Mac and an Apple silicon Mac
+  # (fotofieber-mactest.yml, 2026-12-04, runs 47255041811 and 47255038549), without the Rust tests.
   # Windows was not tried by the maintainer. Check both before each release.
   tested=""
   [[ "$platforms" == *Windows* ]] && tested+=" The maintainer has **not tried this version's Windows build**."
