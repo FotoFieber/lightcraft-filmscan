@@ -2,6 +2,33 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-04: local build 0.22.0+filmscan.6
+
+**Upstream**
+- Merged `main` `4ca15d3a` (29 commits after `6c544331`): the startup update check can be turned off (#3171), an
+  "Originals and copies" filter (#5029), several Lightroom catalogs at once (#4704), undated Lightroom photos import
+  again (#5001), faster GPU blur, panorama matching and previews, Nikon D750/D780/D90 profiles (#2093), stricter MCP
+  argument checks. No release after `v0.22.0`. Nothing touches the negative code.
+- #3985-#3987 (`2404f941`, `a529bdb2`, `a9d3c229`) and #3623 (`b0797a9b`) are open, heads unchanged. On 2026-11-28
+  @manueldeprada asked for access to @smyrgeorge's fork. `manueldeprada/cr-2-main` (`7f35cad5`) is `cr-2-pipeline`
+  with an older `main` merged in; nothing to take in.
+- Issue #1346: the film digitization proposal was edited on 2026-12-04. No maintainer decision.
+- New issue #5108: a user asks how to convert B&W negatives. Unanswered; we have not replied.
+- Our #4504 is approved, not merged.
+
+**Merge:** two conflicts: `README.md` (kept ours; upstream's FreeBSD and web download tables stay out) and
+`crates/ui-egui/src/menus/run.rs` (their catalog list helper beside our Convert Negative command). The parity summary
+was regenerated. The new "Check for updates at start" setting and `--no-update-check` also gate our update check,
+which runs through the same updater. Catalog format unchanged.
+
+**Testing**
+- `cargo xtask ci` on Linux: fmt, clippy and heif passed; 8383 tests passed, the known version test failed.
+  173 tests passed without running their checks (no corpus or model files).
+- parity, layers, assets, roots, wasm, `gpu_matches_cpu` and Zap! on the London scans passed.
+- Installed as `~/.local/bin/lightcraft-cn`; not yet tried by the maintainer. Windows and macOS not built.
+
+**Recommendation:** no release yet; nothing new for film scans.
+
 ## 2026-12-04: v0.22.0-filmscan.5
 
 **Published** from `ccf3499c` (packages built from `a5a4c7d1`; only the release tooling differs): .deb, Windows and
