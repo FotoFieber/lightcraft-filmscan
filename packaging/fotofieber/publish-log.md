@@ -2,6 +2,35 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-04: local build 0.22.0+filmscan.5 (not published)
+
+**Upstream**
+- Merged `main` `6c544331`: the Map view with geotagging (#4243), process V17 for Apple ProRAW (#4196), the GPU
+  warm-up wait on quit (#5033), the Library sidebar (#5035), "No label" in the filter bar (#5055). No release after
+  `v0.22.0`.
+- Convert Negative is not in `main`. #3985-#3987 (`2404f941`, `a529bdb2`, `a9d3c229`) and #3623 (`b0797a9b`) are open
+  and conflicting, heads unchanged; a rebase of #3985 was asked for on 2026-12-03.
+- Issue #1346: a user (2026-12-03) asks for a film digitization workflow. We lack flat-field correction, a colour
+  chart reference frame per roll and a saved calibration per scanning setup. No maintainer decision.
+- Our #4504 (Pillow 13.0.0) is approved, not merged.
+
+**Merge:** four conflicts, all both-sides: `apps/lightcraft/src/tests.rs` (their quit tests beside our app id test),
+`crates/ui-egui/src/icons.rs` (`MapPin` beside `FilmNegative`), `docs/gaps.md` (both history rows),
+`docs/parity-checklist.md` (summary regenerated with `cargo xtask parity --write`).
+
+**HEIC/HEIF:** all three release build commands already had the feature, and the `.4` packages contain the decoder.
+A synthetic HEIC file renders with the `.4` `.deb`'s command-line tool and with this build's; Windows and macOS were
+not run. `publish.sh` now stops if a build command loses the feature, and the notes say every package has it.
+
+**Testing**
+- `cargo xtask ci` on Linux: fmt, clippy and heif passed; two tests failed: the known version test and
+  `filmstrip_stack_badge_expands_and_collapses_the_stack`. The latter is an upstream timing fault: a second click
+  within egui's double-click time is ignored. Forced early it fails 20 of 20 runs, after half a second 0 of 20.
+- parity, layers, assets, roots, wasm, `gpu_matches_cpu` and Zap! on the London scans passed.
+- Catalog format stays 15. Installed as `~/.local/bin/lightcraft-cn`; not yet tried by the maintainer.
+
+**Recommendation:** try it locally; no release yet. The Map view and V17 are new.
+
 ## 2026-12-03: v0.22.0-filmscan.4
 
 **Published** from `b1aa500c` (packages built from `6fd708d7`; only the release tooling differs): .deb, Windows and
