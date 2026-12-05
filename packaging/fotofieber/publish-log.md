@@ -2,6 +2,17 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-05: test data and test script (no build)
+
+- Added `test.sh`: it fetches the pinned corpus (14 GB) and YuNet, runs ci and our own checks, and compares failures
+  with `known-test-failures.txt`.
+- On `0.22.0+filmscan.7` the tests that pass without running their checks went from 173 to 18 (SAM 3 10, files with no
+  downloader 3, Cyrillic fonts 2, system 2, GPU 1). The full run took 13 minutes.
+- With the corpus, 15 tests fail besides the version test, in RAW code we do not change: 13 are in upstream issues
+  (#4158, #4159, #4160, #4469); no issue was found for `corpus_panasonic_encodings` and
+  `coverage_sweep_sensor_decodes_are_pinned`. Not run on a plain upstream checkout.
+- parity, layers, assets, roots, wasm, `gpu_matches_cpu` and Zap! on the London scans passed.
+
 ## 2026-12-05: local build 0.22.0+filmscan.7
 
 **Upstream**

@@ -83,12 +83,17 @@ tags or pushes anything.
 2. Take in the series delta with `git apply --3way` and resolve the conflicts. Keep upstream's code, and our Zap! on top of it.
 3. Check that `crates/gpu/src/render.rs` `linear()` still sends `lin_needs_cpu` to `lin_cpu`.
 4. Finish the changes that go into the packages: the code, `docs/` and `README-package.md`. `README.md` can wait.
-5. Run the tests:
-   - `cargo xtask ci`. The one expected failure is `xtask version::tests::the_real_manifest_has_a_valid_version`.
-     On the local machine, run nothing else that needs much memory (VMs, a second build or test run): the GPU test
+5. Run the tests: `packaging/fotofieber/test.sh`, also after every merge of upstream `main`.
+   - It completes the test data first (the pinned corpus, about 14 GB the first time, and the YuNet face detector,
+     both in the gitignored `corpus/`), then runs `cargo xtask ci`, the checks ci skips after a failure,
+     `gpu_matches_cpu` and Zap! on real scans (`corpus/negatives-london`, only where it exists).
+   - Expected failures are listed in [known-test-failures.txt](known-test-failures.txt): our version test and
+     upstream's corpus failures. The script lists them and fails only on others. Add a line only after showing the
+     failure is not ours, and remove lines it reports as passing.
+   - Run nothing else that needs much memory (VMs, a second build or test run): the GPU test
      `running_out_of_device_memory_falls_back_without_stopping_the_gpu` takes most of the system's memory.
-   - `cargo test -p lightcraft-gpu --test it gpu_matches_cpu`.
-   - The Zap! check on real scans (`zap_on_real_scans`, ignored by default).
+   - Note its "Skipped tests" count in the log entry. A higher count than last time means new upstream tests want
+     data we don't fetch. The SAM 3 model is left out on purpose (3.4 GB, Meta's own licence).
 6. Build: `packaging/fotofieber/build-deb.sh`. For macOS and Windows, push the branch to `fotofieber` (with the
    user's OK) and run `packaging/fotofieber/fetch-builds.sh`. It starts `.github/workflows/fotofieber-build.yml`
    on GitHub's macOS and Windows machines, waits about 40 minutes, and downloads the ZIPs to `dist/fotofieber/`.
