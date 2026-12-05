@@ -13,7 +13,7 @@ One entry per release, check or study, newest first. The procedure is in [publis
   @manueldeprada asked for access to @smyrgeorge's fork. `manueldeprada/cr-2-main` (`7f35cad5`) is `cr-2-pipeline`
   with an older `main` merged in; nothing to take in.
 - Issue #1346: the film digitization proposal was edited on 2026-12-04. No maintainer decision.
-- New issue #5108: a user asks how to convert B&W negatives. Unanswered; we have not replied.
+- New issue #5108: a user asks how to convert B&W negatives. We replied on 2026-12-05, pointing to this build.
 - Our #4504 is approved, not merged.
 
 **Merge:** two conflicts: `README.md` (kept ours; upstream's FreeBSD and web download tables stay out) and
