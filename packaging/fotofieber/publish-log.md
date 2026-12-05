@@ -2,6 +2,21 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-05: local build 0.22.0+filmscan.7
+
+**Upstream**
+- Merged `main` `919f4b713` (4 commits after `4ca15d3a`): MCP photo resources and structured image metadata (#5046),
+  MCP command tools announced on `--connect`, `xtask ci --lint` and test shards (#5095) with the matching CI change.
+- No new comments by others on #1346, #3985-#3987, #3623, #4504 or #5108; the series and fix branch heads are unchanged.
+
+**Merge:** no conflicts.
+
+**Testing**
+- `cargo xtask ci` on Linux: fmt, clippy and heif passed; 8402 tests passed, the known version test failed.
+  173 tests passed without running their checks.
+- parity, layers, assets, roots, wasm, `gpu_matches_cpu` and Zap! on the London scans passed.
+- Installed as `~/.local/bin/lightcraft-cn`; not yet tried by the maintainer. Windows and macOS not built.
+
 ## 2026-12-04: local build 0.22.0+filmscan.6
 
 **Upstream**
