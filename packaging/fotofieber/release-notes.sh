@@ -121,12 +121,12 @@ fi
 other_rows=""
 other_install=""
 if [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-macos-universal.zip" ]]; then
-  other_rows+="| \`lightcraft-filmscan-$VERSION-macos-universal.zip\` | macOS 11 or newer, Apple silicon and Intel: **LightCraft Film Scan.app** |"$'\n'
-  other_rows+="| \`lightcraft-filmscan-cli-$VERSION-macos-universal.zip\` | the command-line tool for macOS, \`lightcraft-filmscan-cli\` |"$'\n'
+  other_rows+="| [\`lightcraft-filmscan-$VERSION-macos-universal.zip\`](https://github.com/$FORK/releases/download/$TAG/lightcraft-filmscan-$VERSION-macos-universal.zip) | macOS 11 or newer, Apple silicon and Intel: **LightCraft Film Scan.app** |"$'\n'
+  other_rows+="| [\`lightcraft-filmscan-cli-$VERSION-macos-universal.zip\`](https://github.com/$FORK/releases/download/$TAG/lightcraft-filmscan-cli-$VERSION-macos-universal.zip) | the command-line tool for macOS, \`lightcraft-filmscan-cli\` |"$'\n'
   other_install+="**macOS:** unzip, drag **LightCraft Film Scan** to Applications. Take the ZIP **without** \`cli\` in its name. The \`cli\` ZIP and \"Source code\" only unpack to a folder of files, not an app; renaming that folder to \`.app\` does not help. The app is not signed by Apple, so macOS refuses the first start: open System Settings ▸ Privacy & Security and click **Open Anyway** (or run \`xattr -dr com.apple.quarantine \"/Applications/LightCraft Film Scan.app\"\`). Settings: \`~/Library/Application Support/LightCraft Film Scan\`."$'\n\n'
 fi
 if [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-windows-x64.zip" ]]; then
-  other_rows+="| \`lightcraft-filmscan-$VERSION-windows-x64.zip\` | Windows 10 and 11 on x64: a folder to unzip anywhere, no installer |"$'\n'
+  other_rows+="| [\`lightcraft-filmscan-$VERSION-windows-x64.zip\`](https://github.com/$FORK/releases/download/$TAG/lightcraft-filmscan-$VERSION-windows-x64.zip) | Windows 10 and 11 on x64: a folder to unzip anywhere, no installer |"$'\n'
   other_install+="**Windows:** unzip and start \`lightcraft-filmscan.exe\` in the folder **LightCraft Film Scan**. It is not signed, so SmartScreen asks first: **More info ▸ Run anyway**. Settings: \`%APPDATA%\\LightCraft Film Scan\`."$'\n\n'
 fi
 if [[ -n "$other_install" ]]; then
@@ -179,10 +179,10 @@ This is an unofficial playground build: **use it at your own risk**, without any
 
 | File | For |
 |---|---|
-| \`lightcraft-filmscan-$VERSION-linux-x86_64.deb\` | Debian, Ubuntu, Linux Mint, Zorin OS, Pop!_OS, ... on x86_64 with glibc ≥ 2.35 (Ubuntu 22.04 / Debian 12 or newer) |
-${other_rows}| \`SHA256SUMS.txt\` | checksums of the packages |
-| \`lightcraft-filmscan-$VERSION-vs-$BASE.diff\` | the whole difference to LightCraft $BASE as one unified diff (\`git apply\` on a $BASE checkout) |
-| \`lightcraft-filmscan-patches-$BASE.tar.gz\` | the same changes commit by commit, as \`git format-patch\` files |
+| [\`lightcraft-filmscan-$VERSION-linux-x86_64.deb\`](https://github.com/$FORK/releases/download/$TAG/lightcraft-filmscan-$VERSION-linux-x86_64.deb) | Debian, Ubuntu, Linux Mint, Zorin OS, Pop!_OS, ... on x86_64 with glibc ≥ 2.35 (Ubuntu 22.04 / Debian 12 or newer) |
+${other_rows}| [\`SHA256SUMS.txt\`](https://github.com/$FORK/releases/download/$TAG/SHA256SUMS.txt) | checksums of the packages |
+| [\`lightcraft-filmscan-$VERSION-vs-$BASE.diff\`](https://github.com/$FORK/releases/download/$TAG/lightcraft-filmscan-$VERSION-vs-$BASE.diff) | the whole difference to LightCraft $BASE as one unified diff (\`git apply\` on a $BASE checkout) |
+| [\`lightcraft-filmscan-patches-$BASE.tar.gz\`](https://github.com/$FORK/releases/download/$TAG/lightcraft-filmscan-patches-$BASE.tar.gz) | the same changes commit by commit, as \`git format-patch\` files |
 | Source code (zip / tar.gz) | the full source of this build, tag \`$TAG\` |
 
 Install: \`sudo apt install ./lightcraft-filmscan-$VERSION-linux-x86_64.deb\`. It installs **beside** an official
