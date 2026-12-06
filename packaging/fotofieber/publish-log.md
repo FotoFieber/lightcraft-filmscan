@@ -17,8 +17,10 @@ One entry per release, check or study, newest first. The procedure is in [publis
 command-line tool is its own ZIP, and a program with the official name inside our app would mislead. Not tried on a
 Mac yet.
 
-**Testing:** build only. `test.sh` was not run: a virtual machine (`macos15`) was running and the GPU test needs most
-of the memory. Installed as `lightcraft-cn` (previous: `.0220-7.bak`), awaiting the user's test.
+**Testing:** `test.sh` ran with the VM off (24 minutes) and passed apart from the 16 known failures; skipped-without-check
+still 18 (same causes as on `.7`). Installed as `lightcraft-cn` (previous: `.0220-7.bak`); the user's test: runs well.
+Pushed `filmscan` (`febeb7503`) to the fork after syncing its `main` (the pre-push hook blocks upstream commits with an
+agent trailer that the fork lacks); macOS and Windows builds started on GitHub, no release.
 
 ## 2026-12-05: test data and test script (no build)
 
