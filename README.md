@@ -632,8 +632,8 @@ builds.
 |---|---|
 | `lightcraft-filmscan-<ver>-linux-x86_64.deb` | Debian 12+, Ubuntu 22.04+, Linux Mint 21+, Zorin OS 17+, Pop!_OS and other Debian-based distributions on x86_64 (glibc 2.35 or newer) |
 | `lightcraft-filmscan-<ver>-windows-x64.zip` | Windows 10 and 11 on x64: a folder to unzip anywhere, no installer, with `lightcraft-filmscan.exe` and `lightcraft-filmscan-cli.exe` |
-| `lightcraft-filmscan-<ver>-macos-universal.zip` | macOS 11 or newer, Apple silicon and Intel: **LightCraft Film Scan.app** (untested) |
-| `lightcraft-filmscan-cli-<ver>-macos-universal.zip` | the command-line tool for macOS, `lightcraft-filmscan-cli` (untested) |
+| `lightcraft-filmscan-<ver>-macos-universal.zip` | macOS 11 or newer, Apple silicon and Intel: **LightCraft Film Scan.app** |
+| `lightcraft-filmscan-cli-<ver>-macos-universal.zip` | the command-line tool for macOS, `lightcraft-filmscan-cli`, for the terminal, not the app |
 | `SHA256SUMS.txt` | the checksums of the packages |
 | `lightcraft-filmscan-<ver>-vs-<upstream-ver>.diff` | the whole difference to the upstream version as one unified diff |
 | `lightcraft-filmscan-patches-<upstream-ver>.tar.gz` | the same changes commit by commit, as `git format-patch` files |
@@ -650,7 +650,7 @@ looks for newer releases of this build and offers their download page.
 SmartScreen asks first: **More info ▸ Run anyway**. Settings: `%APPDATA%\LightCraft Film Scan`; library:
 `LightCraft Film Scan Library` in your Pictures folder.
 
-**macOS:** unzip and drag **LightCraft Film Scan** to Applications. The app is not signed by Apple, so macOS refuses
+**macOS:** unzip and drag **LightCraft Film Scan** to Applications. Take the ZIP **without** `cli` in its name. The `cli` ZIP and "Source code" only unpack to a folder of files, not an app; renaming that folder to `.app` does not help. The app is not signed by Apple, so macOS refuses
 the first start: open System Settings ▸ Privacy & Security and click **Open Anyway** (or run
 `xattr -dr com.apple.quarantine "/Applications/LightCraft Film Scan.app"`). Settings:
 `~/Library/Application Support/LightCraft Film Scan`; library: `LightCraft Film Scan Library` in your Pictures folder.

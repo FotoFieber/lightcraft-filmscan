@@ -24,7 +24,7 @@ tool is `lightcraft-filmscan-cli`).
 **Windows:** unzip the file anywhere, then start `lightcraft-filmscan.exe` in the folder **LightCraft Film Scan**. It
 is not signed, so SmartScreen asks first: click **More info ▸ Run anyway**.
 
-**macOS:** unzip the file and drag **LightCraft Film Scan** to Applications. The app is not signed by Apple, so macOS
+**macOS:** unzip the file and drag **LightCraft Film Scan** to Applications. Take the ZIP **without** `cli` in its name. The `cli` ZIP and "Source code" only unpack to a folder of files, not an app; renaming that folder to `.app` does not help. The app is not signed by Apple, so macOS
 refuses to open it the first time. Open System Settings ▸ Privacy & Security and click **Open Anyway**, or run
 `xattr -dr com.apple.quarantine "/Applications/LightCraft Film Scan.app"`.
 
