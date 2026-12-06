@@ -2,6 +2,24 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-06: local build 0.22.0+filmscan.8
+
+**Upstream**
+- Merged `main` `a5e1f1bd9` (17 commits after `919f4b713`): the macOS app now carries `lightcraft-cli` (#5142), fixes to
+  forgetting local raws (#4255), folder sync (#4979) and raws on the web (#4017), MCP argument checks.
+- Nothing in `crates/film`, `render.rs`, the update dialog or `Cargo` changed upstream. #3985-#3987 and #3623 are
+  unchanged and still conflict; no new release (v0.22.0 is the newest). Open upstream PR #5157 rebuilds the update
+  dialog we customised (`film_scan_feed.rs`): expect a conflict when it merges.
+
+**Merge:** no conflicts. `rustls-rustcrypto` is still 0.1.0-pre.0.
+
+**Packaging:** `build-macos.sh` removes the `lightcraft-cli` that upstream's `package.sh` now puts into the app: our
+command-line tool is its own ZIP, and a program with the official name inside our app would mislead. Not tried on a
+Mac yet.
+
+**Testing:** build only. `test.sh` was not run: a virtual machine (`macos15`) was running and the GPU test needs most
+of the memory. Installed as `lightcraft-cn` (previous: `.0220-7.bak`), awaiting the user's test.
+
 ## 2026-12-05: test data and test script (no build)
 
 - Added `test.sh`: it fetches the pinned corpus (14 GB) and YuNet, runs ci and our own checks, and compares failures

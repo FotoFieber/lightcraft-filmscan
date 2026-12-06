@@ -101,6 +101,9 @@ plutil -lint "$plist"
 README_PKG="$ROOT/packaging/fotofieber/README-package.md"
 cp "$README_PKG" "$APP/Contents/Resources/Licenses/README.md"
 # The changed Info.plist breaks the ad-hoc signature package.sh made: sign again, the same way.
+# Upstream's package.sh also puts lightcraft-cli into the app. We ship our command-line tool as its own
+# ZIP, named lightcraft-filmscan-cli; a program with the official name inside our app would only mislead.
+rm -f "$APP/Contents/MacOS/lightcraft-cli"
 xattr -cr "$APP"
 codesign --force --sign - --timestamp=none --options runtime --entitlements "$ROOT/packaging/macos/entitlements.plist" "$APP/Contents/MacOS/LightCraft"
 codesign --force --sign - --timestamp=none --options runtime --entitlements "$ROOT/packaging/macos/entitlements.plist" "$APP"
