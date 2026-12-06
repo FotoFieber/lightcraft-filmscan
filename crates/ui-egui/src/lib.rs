@@ -74,6 +74,8 @@ mod tests_negative;
 use tests::panels as tests_panels;
 #[cfg(test)]
 use tests::{fixtures as tests_fixtures, render_fixtures as tests_render_fixtures};
+#[cfg(test)]
+mod tests_video;
 
 use std::sync::mpsc::{Receiver, Sender};
 
