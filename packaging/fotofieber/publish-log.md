@@ -22,6 +22,19 @@ still 18 (same causes as on `.7`). Installed as `lightcraft-cn` (previous: `.022
 Pushed `filmscan` (`febeb7503`) to the fork after syncing its `main` (the pre-push hook blocks upstream commits with an
 agent trailer that the fork lacks); macOS and Windows builds started on GitHub, no release.
 
+**GitHub builds and Mac/Windows tests (run 47621441675, from `febeb7503`, no release):** the first run failed on a
+network error in `upload-artifact` (not our code); the rerun of the failed jobs passed. The macOS app holds only
+`MacOS/LightCraft`: `build-macos.sh` drops the CLI upstream now puts into the app. Mac test on GitHub Macs
+(2026-12-06): Apple silicon all green including the Rust tests; Intel app test and comparison with Linux green, its
+Rust-tests job was cancelled after 2 hours (nothing red). By the user: the Windows build is ok (VM `win11`); the Mac app
+runs (VM `macos15`, macOS 26.7.3 on x86_64, ZIP copied with scp, quarantine flag set by hand). What was tried in the Mac
+VM beyond starting the app was not reported. Before a release, build again: `README-package.md` changed after this build.
+
+**Third-party report (storytold/lightcraft#5108):** a Mac user got the `filmscan.5` app to run and likes the
+conversion; they could not open the library of the official 0.22.0. The catalog format is 15 here, 14 in v0.22.0:
+this build upgrades an older library, and the official app refuses a newer one. Warned in the reply, README,
+`README-package.md` and the release notes; the `filmscan.5` notes got the warning and links on the file names.
+
 ## 2026-12-05: test data and test script (no build)
 
 - Added `test.sh`: it fetches the pinned corpus (14 GB) and YuNet, runs ci and our own checks, and compares failures
