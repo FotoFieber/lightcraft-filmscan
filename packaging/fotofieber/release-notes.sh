@@ -134,12 +134,13 @@ if [[ -n "$other_install" ]]; then
   platforms=""
   [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-macos-universal.zip" ]] && platforms="macOS"
   [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-windows-x64.zip" ]] && platforms+="${platforms:+ and }Windows"
-  # What was tried for 0.22.0+filmscan.5: the app test on a GitHub Intel Mac and an Apple silicon Mac
-  # (fotofieber-mactest.yml, 2026-12-04, runs 47255041811 and 47255038549), without the Rust tests.
-  # Windows was not tried by the maintainer. Check both before each release.
+  # What was tried for 0.22.0+filmscan.8: the maintainer ran the Windows build in a VM and the macOS app in a macOS 26
+  # VM on an Intel CPU (2026-12-06); the app test on GitHub Macs (fotofieber-mactest.yml, runs 47683111649 on Apple
+  # silicon, 47683114308 on Intel) passed, but on the Intel Mac the Rust tests did not finish (cancelled after 2 hours).
+  # Check all of this again before each release.
   tested=""
-  [[ "$platforms" == *Windows* ]] && tested+=" The maintainer has **not tried this version's Windows build**."
-  [[ "$platforms" == *macOS* ]] && tested+=" The **macOS build is not tested by the maintainer**; an automated app test on a GitHub Intel Mac and on an Apple silicon Mac passed (app start, Zap! on synthetic negatives, exports compared with Linux). The Rust tests were not run on the Mac."
+  [[ "$platforms" == *Windows* ]] && tested+=" The maintainer has tried this version's **Windows build** and it works."
+  [[ "$platforms" == *macOS* ]] && tested+=" The maintainer started the **macOS app** in a macOS 26 virtual machine (Intel) and it runs; Apple silicon was not tried on real hardware. An automated app test on a GitHub Mac with Apple silicon passed (app start, Zap! on synthetic negatives, exports compared with Linux, the Rust tests); on an Intel Mac everything but the Rust tests, which did not finish, passed."
   other_install+="> [!WARNING]"$'\n'"> **Use at your own risk.** The $platforms builds come from GitHub Actions (\`.github/workflows/fotofieber-build.yml\`) and are not signed. GitHub checks that the command-line tool starts and renders the demo library.${tested} Keep backups of your photos, and please [report](https://github.com/$FORK/issues) what works and what doesn't."$'\n\n'
 fi
 
