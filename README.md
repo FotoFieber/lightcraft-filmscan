@@ -655,7 +655,7 @@ the first start: open System Settings ▸ Privacy & Security and click **Open An
 `xattr -dr com.apple.quarantine "/Applications/LightCraft Film Scan.app"`). Settings:
 `~/Library/Application Support/LightCraft Film Scan`; library: `LightCraft Film Scan Library` in your Pictures folder.
 
-On Windows and macOS, too, it keeps its settings and library apart from an official LightCraft.
+On Windows and macOS, too, it keeps its settings and library apart from an official LightCraft. **Don't open the library of an official LightCraft with this build.** This build's catalog format is newer: it may upgrade that library, and the official LightCraft may then refuse to open it. Work on a copy if you must, and keep a backup.
 
 On other systems (other Linux distributions, FreeBSD, the web) build this branch from source, see
 [Quick start](#quick-start). The official LightCraft builds for all of them, without Convert Negative, are on the

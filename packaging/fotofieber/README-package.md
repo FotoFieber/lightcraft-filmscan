@@ -41,6 +41,8 @@ film settings it doesn't know.
 
 On Linux, `LIGHTCRAFT_CONFIG_DIR` and `LIGHTCRAFT_LIBRARY` choose other folders.
 
+**Don't open the library of an official LightCraft with this build.** This build's catalog format is newer: it may upgrade that library, and the official LightCraft may then refuse to open it. Work on a copy if you must, and keep a backup.
+
 ## Licence
 
 LightCraft is dual-licensed under MIT or Apache-2.0, at your option. Copyright (c) 2026 ArtCraft Team and the
