@@ -35,6 +35,30 @@ imported in the CLI shows its duration and size; the user tried the local build 
 `.video-2822-v1.bak`) with a real video; they did not report what they saw beyond that. Version set to `.9` and `cargo xtask parity --write` run
 afterwards (summary recounted); the code is the tested code.
 
+**Upstream `main` merged afterwards** (`3cb89c4e9`, 57 commits, no conflicts, catalog format still 15). It brings
+"agents in the open window" (#4157 and the work around it) and #5130 (a library with an unknown layout is refused before
+anything is written; the user's library has none). `test.sh --offline` on the merged tree: apart from the known
+failures two tests failed that pass alone (`face_models::detect_replaces_only_earlier_detections_and_is_one_undo_step`,
+`filmstrip::filmstrip_stack_badge_expands_and_collapses_the_stack`); two more full runs of the engine and UI tests
+failed on other, different tests each time (`smart_previews_from_an_older_look_fit_are_refreshed` and a GPU test once,
+nothing but the two known corpus tests the second time). Not repeated on a plain `filmscan`, so "unstable under load" is a
+reading, not proven.
+
+**Agents in the open window, tried on a build of the merged tree** (scratch settings and library; the flag by
+`CRAFT_FLAGS` and the launcher list by `CRAFT_MCP_DIR`, then the flag from `~/.config/ArtCraft/flags.toml`): off without
+the flag; the flag alone changes nothing; flag plus a list naming `lightcraft` opens a free loopback port, writes
+`agent-connection.json` and an owner-only token file, and a request without sign-in is refused; taking the list away
+stops the server within seconds, putting it back starts it again on a new port. The Film Scan app id still reacts to the
+entry `lightcraft`; two instances got two ports. `lightcraft-cli mcp` found the window (26 tools, including the UI ones).
+Library lock: one program per library. A headless `lightcraft-cli run --library` on a library the window has is refused
+with the owner's process id, `mcp --headless --library` holds the lock, a plain `mcp` with the window closed holds none,
+a killed app leaves `catalog.lock.owner` but frees the lock, and a second window on the same library reports it as
+already open (and still served agents, without a library). With the window closed the CLI starts the app next to it in
+1.5 s, and the app keeps the caller's settings folder and library. The folders on the settings page are not enforced.
+New page `docs/howto-enable-agents.md`, pointed to from `README-package.md`. The ArtCraft Launcher itself was not tried:
+its list was written by hand. The flag file `~/.config/ArtCraft/flags.toml` was created on the user's machine at their
+request (the file is shared by every Craft app there).
+
 **Not done:** macOS and Windows builds of this source, the Mac tests, the test with a copy of a real `filmscan.5`
 library with videos, screenshots, notes.
 

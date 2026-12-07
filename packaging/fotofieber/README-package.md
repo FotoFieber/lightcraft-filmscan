@@ -43,6 +43,14 @@ On Linux, `LIGHTCRAFT_CONFIG_DIR` and `LIGHTCRAFT_LIBRARY` choose other folders.
 
 **Don't open the library of an official LightCraft with this build.** This build's catalog format is newer: it may upgrade that library, and the official LightCraft may then refuse to open it. Work on a copy if you must, and keep a backup.
 
+## AI agents (optional, off by default)
+
+LightCraft can hand its open window to an AI agent through MCP. It stays off until you switch on the `AI-MCP` flag
+and name the app in the launcher's list; the page [How to enable AI agents in the open
+window](https://github.com/FotoFieber/lightcraft-filmscan/blob/filmscan/docs/howto-enable-agents.md) says how, and what
+the library lock means for it. An agent that is let in is not held to any folder: give it only libraries you can
+afford to lose.
+
 ## Licence
 
 LightCraft is dual-licensed under MIT or Apache-2.0, at your option. Copyright (c) 2026 ArtCraft Team and the
