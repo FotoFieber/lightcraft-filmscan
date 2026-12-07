@@ -56,8 +56,11 @@ fn exif_has_location(tiff: &[u8]) -> bool {
 /// properties), not only the fields projected into [`crate::Metadata`]. A packet whose property
 /// list was cut short can't prove it has none.
 fn xmp_has_location(packet: &str) -> bool {
-    let Ok(xmp) = crate::parse_xmp(packet) else { return true };
-    xmp.properties_truncated || xmp.has_location_metadata() || crate::has_location(&xmp.metadata)
+    let Ok(inventory) = crate::parse_xmp_inventory(packet) else { return true };
+    if inventory.properties_truncated || inventory.has_location_metadata() {
+        return true;
+    }
+    crate::parse_xmp(packet).map_or(true, |xmp| crate::has_location(&xmp.metadata))
 }
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
