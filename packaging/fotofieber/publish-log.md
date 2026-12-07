@@ -2,6 +2,46 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-07: local build 0.22.0+filmscan.9 (video import)
+
+**Upstream**
+- No new release: v0.22.0 is still the newest (only nightlies after it). `main` is 57 commits past the `a5e1f1bd9` we
+  merged for `.8`; a trial merge has no conflicts, and nothing changed in `crates/film`, `Cargo` or the update dialog
+  beyond five lines in the root `Cargo.toml`. **Not merged this round.** `main` still has catalog format 15.
+- Convert Negative is still not in `main`. Heads unchanged: #3985 `2404f941`, #3986 `a529bdb2`, #3987 `a9d3c229`,
+  #3623 `b0797a9b` (all open, conflicting); fix branches `cr-2-pipeline` `f84a8499`, `cr-3-engine` `4c800191`,
+  `cr-4-panel` `bc02c044`. #5157 (update dialog) is still open.
+- Video: #2822 (d-rouge, MP4/MOV/M4V import and cataloguing, no playback) head `9eb9206cf`, open, conflicting,
+  changes requested, no new comments since 2026-11-26. It depends on #4121 (Remove Location check), head `aa7a44a06`,
+  open, mergeable, changes requested; on 2026-12-04 its author moved the XMP parser into craft-metadata (our pin
+  `b2d2a1e` already has it) and cut the PR to six files. Related, not taken in: #4514 (poster frames), #4515 (playback).
+
+**What we took in:** #2822 and the reworked #4121 (merge commits `59ed38492`, `6578dd694`). Conflicts in ten files
+(catalog journal/safe_file, media session, filmstrip, compare, widgets, three docs); `filmstrip.rs` was taken from us and
+the video tile and duration badge put back by hand. Differences from upstream's PRs:
+- The catalog format stays **15**. #2822 numbers its one change (`Op::SetContent.duration`, written only when a clip is
+  reloaded) as 15, which `main` gave to the denoiser. It is an optional field: a build that doesn't know it ignores it
+  and keeps the old duration, so libraries open both ways. Checked on a scratch library with a build of `origin/main`.
+  The rule "bump for every new field" in the journal docs is not followed here; the field's comment says so.
+- `crates/meta/src/video.rs` is adapted to #4121's `parse_xmp_inventory`, and it checks the place properties of a
+  clip's XMP itself (`names_place`): the inventory path registers no `lc` namespace, so `lc:location` under another
+  prefix was not seen (a test of #2822 failed on it). `quick-xml` stays a dependency of `crates/meta` because `video.rs`
+  uses it; #4121 removed it. Not reported upstream (the user chose to wait).
+
+**Testing:** `test.sh --offline` (the VM off): passed apart from the 16 known failures; skipped
+without a check still 18, the same causes as `.8` (3 of them corpus files that `--offline` does not fetch). The "GPU
+renders match the CPU" and "Zap! on real scans" sections printed nothing, so they are not confirmed by this run. A video
+imported in the CLI shows its duration and size; the user tried the local build (installed as `lightcraft-cn`, previous
+`.video-2822-v1.bak`) with a real video; they did not report what they saw beyond that. Version set to `.9` and `cargo xtask parity --write` run
+afterwards (summary recounted); the code is the tested code.
+
+**Not done:** macOS and Windows builds of this source, the Mac tests, the test with a copy of a real `filmscan.5`
+library with videos, screenshots, notes.
+
+**Recommendation:** release `.9` only with everything since `filmscan.5` (about 65 commits: `.6` to `.8` and the video
+import), say in the notes that the video code comes from two open upstream PRs and that there is no playback and no
+poster frame, and push for the GitHub builds only after the user agrees.
+
 ## 2026-12-06: local build 0.22.0+filmscan.8
 
 **Upstream**
