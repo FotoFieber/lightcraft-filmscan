@@ -93,6 +93,8 @@ session):
 | `error` | The tool answers with an error asking you to open the app. |
 
 A session that went headless stays headless, so the library does not change under the agent.
+If you allow agents while such a session is already running, restart the client's MCP server. A session without a
+window does not list the window tools (screenshot, clicks, keys); [mcp.md](mcp.md) names the exceptions.
 
 ## The library lock
 
