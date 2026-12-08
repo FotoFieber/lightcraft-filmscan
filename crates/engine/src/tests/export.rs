@@ -25,6 +25,38 @@ fn add_video(s: &mut Session, name: &str) -> lightcraft_catalog::PhotoId {
     id
 }
 
+/// A video can't be rendered, so develop commands refuse it instead of marking it edited.
+#[test]
+fn a_video_refuses_develop_edits_and_a_batch_leaves_it_out() {
+    let mut s = Session::with_demo();
+    let clip = add_video(&mut s, "clip.mp4");
+    let photo = s.visible().iter().copied().find(|id| *id != clip).unwrap();
+    s.execute("library.select", &json!({"ids": [clip.0]})).unwrap();
+    for (command, params) in [
+        ("develop.set", json!({"control": "light.exposure", "value": 1})),
+        ("develop.set", json!({"control": "light.exposure", "value": 1, "ids": [clip.0]})),
+        ("develop.quickAdjust", json!({"control": "light.exposure", "delta": 1})),
+        ("develop.copy", json!({})),
+        ("photo.rotateRight", json!({})),
+    ] {
+        let e = s.execute(command, &params).expect_err(command);
+        assert!(e.to_string().contains("video"), "{command}: {e}");
+    }
+    assert!(!s.catalog.photo(clip).unwrap().is_edited());
+
+    s.execute("develop.set", &json!({"control": "light.exposure", "value": 1, "ids": [clip.0, photo.0]})).unwrap();
+    assert!(s.catalog.photo(photo).unwrap().is_edited(), "the photo beside the clip is edited");
+    assert!(!s.catalog.photo(clip).unwrap().is_edited());
+
+    // a clip an earlier build marked edited can be reset
+    let mut edited = (*s.develop_of(clip).unwrap()).clone();
+    edited.light.exposure = 1.0;
+    s.catalog.apply(lightcraft_catalog::Op::SetDevelop { id: clip, settings: std::sync::Arc::new(edited), label: "x".into(), edited: None }).unwrap();
+    assert!(s.catalog.photo(clip).unwrap().is_edited());
+    s.execute("develop.reset", &json!({"ids": [clip.0]})).unwrap();
+    assert!(!s.catalog.photo(clip).unwrap().is_edited());
+}
+
 /// A video in a selection does not fail a rendered export batch: it keeps its place with a
 /// per-file warning, and every other photo is written.
 #[test]

@@ -167,7 +167,7 @@ fn masks_edit(s: &mut Session, c: &str, label: &str, f: impl FnOnce(&mut Vec<Mas
     let focus = d.lens_blur.focus_mask.filter(|f| d.masks.iter().any(|m| m.id == *f));
     f(&mut d.masks, &mut active)?;
     d.lens_blur.focus_mask = focus.filter(|f| d.masks.iter().any(|m| m.id == *f));
-    s.set_develop(id, d, label)?;
+    s.edit_develop(id, d, label)?;
     s.active_mask = active;
     Ok(json!({"activeMask": active}))
 }
@@ -867,7 +867,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     spot.source_offset = pick_source(s, id, &dd, &spot, None);
                     dd.spots.push(spot);
                 }
-                s.set_develop(id, dd, "Find Dust Spots")?;
+                s.edit_develop(id, dd, "Find Dust Spots")?;
                 Ok(json!({"spots": out, "added": found.len()}))
             }
         ),
@@ -924,7 +924,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     spot.source_offset = pick_source(s, id, &dd, &spot, None);
                     dd.spots.push(spot);
                 }
-                s.set_develop(id, dd, "Find Blemishes")?;
+                s.edit_develop(id, dd, "Find Blemishes")?;
                 Ok(json!({"faces": boxes.len(), "spots": out, "added": found.len()}))
             }
         ),
@@ -964,7 +964,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 }
                 dd.spots.push(spot);
                 let n = dd.spots.len();
-                s.set_develop(id, dd, "Remove")?;
+                s.edit_develop(id, dd, "Remove")?;
                 s.active_spot = Some(n - 1);
                 Ok(json!({"index": n - 1}))
             }
@@ -1085,7 +1085,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 let mut dd = (*s.develop_of(id).unwrap_or_default()).clone();
                 dd.red_eye.push(eye);
                 let n = dd.red_eye.len();
-                s.set_develop(id, dd, if eye.pet { "Pet Eye" } else { "Red Eye" })?;
+                s.edit_develop(id, dd, if eye.pet { "Pet Eye" } else { "Red Eye" })?;
                 Ok(json!({"index": n - 1}))
             }
         ),
@@ -1107,7 +1107,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 }
                 let off = point(p, "offset").or(eye.catchlight).unwrap_or(Point::new(-0.35, -0.35));
                 eye.catchlight = bool_or(p, "on", true).then(|| Point::new(off.x.clamp(-1.0, 1.0), off.y.clamp(-1.0, 1.0)));
-                s.set_develop(id, dd, "Catchlight")?;
+                s.edit_develop(id, dd, "Catchlight")?;
                 ok()
             }
         ),
@@ -1120,7 +1120,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 return Err(bad(c, "no such eye"));
             }
             dd.red_eye.remove(i);
-            s.set_develop(id, dd, "Delete Red Eye")?;
+            s.edit_develop(id, dd, "Delete Red Eye")?;
             ok()
         }),
     ]
@@ -1146,7 +1146,7 @@ fn spots_edit(s: &mut Session, c: &str, label: &str, f: impl FnOnce(&mut Vec<Spo
     let id = s.active().ok_or_else(|| bad(c, "no active photo"))?;
     let mut d = (*s.develop_of(id).unwrap_or_default()).clone();
     f(&mut d.spots)?;
-    s.set_develop(id, d, label)
+    s.edit_develop(id, d, label)
 }
 
 /// A brushed spot's points as stored: consecutive near-duplicates dropped and the stroke thinned to one point

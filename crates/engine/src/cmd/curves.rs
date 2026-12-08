@@ -45,7 +45,7 @@ fn reset(s: &mut Session, p: &Value) -> Result<Value> {
     let mut d = (*s.develop_of(id).unwrap_or_default()).clone();
     reset_channel(&mut d.curve, channel).map_err(|e| bad(C, e))?;
     let label = if channel == "all" { "Reset Tone Curve".to_string() } else { format!("Reset Tone Curve ({channel})") };
-    s.set_develop(id, d, &label)?;
+    s.edit_develop(id, d, &label)?;
     Ok(json!({"channel": channel}))
 }
 
@@ -242,7 +242,7 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
     let id = s.active().ok_or_else(|| bad(C, "no active photo"))?;
     let mut d = (*s.develop_of(id).unwrap_or_default()).clone();
     preset.apply(&mut d.curve);
-    s.set_develop(id, d, &format!("Point Curve: {}", preset.name))?;
+    s.edit_develop(id, d, &format!("Point Curve: {}", preset.name))?;
     Ok(json!({"name": preset.name}))
 }
 

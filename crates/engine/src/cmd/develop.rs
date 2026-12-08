@@ -20,7 +20,7 @@ pub(super) fn edit(s: &mut Session, c: &str, label: &str, f: impl FnOnce(&mut De
     let id = active(s, c)?;
     let mut d = (*s.develop_of(id).unwrap_or_default()).clone();
     f(&mut d)?;
-    s.set_develop(id, d, label)?;
+    s.edit_develop(id, d, label)?;
     ok()
 }
 
@@ -341,6 +341,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     refit_crop_angle(angle, before, d, dims);
                 };
                 if let Some(ids) = super::photo_ids(p, "develop.set")? {
+                    s.require_developable(&ids)?;
                     let ops = ids
                         .iter()
                         .filter_map(|id| s.develop_of(*id).map(|d| (*id, d)))
@@ -1159,6 +1160,8 @@ pub fn specs() -> Vec<CommandSpec> {
             |s, p| {
                 let c = "develop.copy";
                 let id = active(s, c)?;
+                // (a video has no settings of its own: copying them would paste defaults over a photo's edits)
+                s.require_developable(&[id])?;
                 if let Some(g) = groups_param(p, c)? {
                     s.copy_groups = g;
                 }
@@ -1178,9 +1181,11 @@ pub fn specs() -> Vec<CommandSpec> {
                 let c = "develop.pastePrevious";
                 let prev =
                     s.previous_active.filter(|id| s.catalog.photo(*id).is_some_and(|ph| !ph.deleted)).ok_or_else(|| bad(c, "no previous photo"))?;
+                s.require_developable(&[prev])?;
                 let groups = groups_param(p, c)?.unwrap_or_else(|| s.copy_groups.clone());
                 let partial = lightcraft_develop::extract_groups(&s.develop_of(prev).unwrap_or_default(), &groups);
                 let ids: Vec<PhotoId> = s.targets(p)?.into_iter().filter(|id| *id != prev).collect();
+                s.require_developable(&ids)?;
                 let ops = ids
                     .iter()
                     .filter_map(|id| s.develop_of(*id).map(|d| (*id, d)))
@@ -1208,6 +1213,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     clip = lightcraft_develop::extract_groups(&full, &only);
                 }
                 let ids = s.targets(p)?;
+                s.require_developable(&ids)?;
                 let ops = ids
                     .iter()
                     .filter_map(|id| s.develop_of(*id).map(|d| (*id, d)))
@@ -1228,6 +1234,7 @@ pub fn specs() -> Vec<CommandSpec> {
             |s, p| {
                 let c = "develop.sync";
                 let id = active(s, c)?;
+                s.require_developable(&[id])?;
                 let groups = groups_param(p, c)?.unwrap_or_else(SettingsGroup::default_copy);
                 let d = s.develop_of(id).unwrap_or_default();
                 let partial = lightcraft_develop::extract_groups(&d, &groups);
@@ -1258,8 +1265,9 @@ pub fn specs() -> Vec<CommandSpec> {
                 let spec = controls::find(&ctl).ok_or_else(|| bad(c, format!("unknown control `{ctl}`")))?;
                 let delta = f64_req(p, "delta", c)?;
                 let label = format!("Quick Develop: {}", spec.label);
-                let ops: Vec<Op> = s
-                    .targets(p)?
+                let targets = s.targets(p)?;
+                s.require_developable(&targets)?;
+                let ops: Vec<Op> = targets
                     .into_iter()
                     .filter_map(|id| s.develop_of(id).map(|d| (id, d)))
                     .filter_map(|(id, d)| {
@@ -1300,6 +1308,7 @@ pub fn specs() -> Vec<CommandSpec> {
             |s, p| {
                 let c = "develop.matchExposure";
                 let reference = active(s, c)?;
+                s.require_developable(&[reference])?;
                 // log2 of the light the photo gathered (shutter s × ISO / f-number²)
                 let gathered = |s: &Session, id: PhotoId| -> Option<f64> {
                     let m = &s.catalog.photo(id)?.meta;
@@ -1346,6 +1355,7 @@ pub fn specs() -> Vec<CommandSpec> {
             let amount = f64_or(p, "amount", 100.0).clamp(0.0, 200.0) / 100.0;
             // `id` names the preset here: the photos are `ids`, else the selection
             let ids = s.targets(&json!({"ids": p.get("ids")}))?;
+            s.require_developable(&ids)?;
             let ops = ids
                 .iter()
                 .filter_map(|id| s.develop_of(*id).map(|d| (*id, d)))
@@ -1473,7 +1483,7 @@ pub fn specs() -> Vec<CommandSpec> {
             let id = active(s, "version.restore")?;
             let i = index_req(p, "index", "version.restore")?;
             let v = s.catalog.photo(id).and_then(|ph| ph.versions.get(i).cloned()).ok_or_else(|| bad("version.restore", "no such version"))?;
-            s.set_develop(id, (*v.settings).clone(), &format!("Restore {}", v.name))?;
+            s.edit_develop(id, (*v.settings).clone(), &format!("Restore {}", v.name))?;
             ok()
         }),
         cmd!("version.delete", "Delete Version", [], None, "{index}", has_active, |s, p| {

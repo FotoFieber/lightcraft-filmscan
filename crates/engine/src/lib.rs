@@ -150,6 +150,9 @@ pub type Result<T> = std::result::Result<T, EngineError>;
 /// The most undo steps the history keeps; a commit past it drops the oldest.
 const UNDO_LIMIT: usize = 1000;
 
+/// What a develop command answers for a video.
+const VIDEO_NOT_DEVELOPABLE: &str = "a video can't be developed yet";
+
 /// [`Session::before_step`]: the commit count, the length of the queue of ops not yet written to the library's log, and
 /// the history the step's commit would drop, set aside until the step is kept ([`Session::step_kept`]) or taken back
 /// ([`Session::take_back`]).
@@ -1292,6 +1295,37 @@ impl Session {
         self.catalog.photo(id).map(|p| p.develop.clone())
     }
 
+    /// A catalogued video has no frame to render, so it can't be developed: an edit would only mark it
+    /// edited and change nothing anyone can see.
+    fn video_without_frames(&self, id: PhotoId) -> bool {
+        self.catalog.photo(id).is_some_and(|p| p.is_video())
+    }
+
+    /// `settings` would edit a video. Going back to what import gave it stays possible, so that a clip
+    /// an earlier build marked edited can be reset.
+    fn refuses_develop(&self, id: PhotoId, settings: &DevelopSettings) -> bool {
+        self.video_without_frames(id)
+            && self.catalog.photo(id).is_some_and(|p| !settings.is_unedited() && !settings.matches_default_look(p.import_defaults()))
+    }
+
+    /// An error when every one of `ids` is a video, for the commands that would otherwise report success
+    /// after changing nothing.
+    pub(crate) fn require_developable(&self, ids: &[PhotoId]) -> Result<()> {
+        if !ids.is_empty() && ids.iter().all(|id| self.video_without_frames(*id)) {
+            return Err(EngineError::Other(VIDEO_NOT_DEVELOPABLE.into()));
+        }
+        Ok(())
+    }
+
+    /// [`Session::set_develop`] for what a user or an agent asks for: a video is refused. `set_develop`
+    /// itself keeps writing what a catalog already holds.
+    pub(crate) fn edit_develop(&mut self, id: PhotoId, settings: DevelopSettings, label: &str) -> Result<()> {
+        if self.refuses_develop(id, &settings) {
+            return Err(EngineError::Other(VIDEO_NOT_DEVELOPABLE.into()));
+        }
+        self.set_develop(id, settings, label)
+    }
+
     /// Change a photo's develop settings. During an interaction the change is previewed without an
     /// undo step; otherwise it is committed with a history entry.
     pub fn set_develop(&mut self, id: PhotoId, mut settings: DevelopSettings, label: &str) -> Result<()> {
@@ -1308,7 +1342,7 @@ impl Session {
             return self.apply_silent(Op::SetDevelop { id, settings, label: label.into(), edited: Some(now) });
         }
         let own_auto = self.own_auto_wb(id, &requested, label);
-        let mut ops = vec![self.develop_op(id, (*settings).clone(), label).ok_or(lightcraft_catalog::CatalogError::NoPhoto(id))?];
+        let mut ops = vec![self.history_op(id, (*settings).clone(), label).ok_or(lightcraft_catalog::CatalogError::NoPhoto(id))?];
         ops.extend(self.auto_sync_ops(id, &requested, label, &own_auto));
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch { ops } };
         self.commit(label, op)
@@ -1430,7 +1464,16 @@ impl Session {
     }
 
     /// The op that sets a photo's develop settings and appends a History entry (for batches).
+    /// `None` for a missing photo, and for an edit of a video: a batch leaves it out.
     pub fn develop_op(&self, id: PhotoId, settings: DevelopSettings, label: &str) -> Option<Op> {
+        if self.refuses_develop(id, &settings) {
+            return None;
+        }
+        self.history_op(id, settings, label)
+    }
+
+    /// [`Session::develop_op`] without its refusal of videos, as [`Session::set_develop`] writes.
+    fn history_op(&self, id: PhotoId, settings: DevelopSettings, label: &str) -> Option<Op> {
         self.catalog.photo(id)?;
         let mut settings = settings;
         self.pin_denoiser(id, &mut settings);
@@ -1496,6 +1539,7 @@ impl Session {
             self.end_interaction()?;
         }
         let id = self.active().ok_or_else(|| EngineError::Other("no active photo".into()))?;
+        self.require_developable(&[id])?;
         let original_edited = self.catalog.photo(id).and_then(|photo| photo.edited.clone());
         // old masks go onto the photo before a drag moves the frame under them (they then stay on
         // their content while it does, not only once it ends)

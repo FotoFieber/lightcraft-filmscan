@@ -161,7 +161,7 @@ fn targeted(s: &mut Session, p: &Value) -> Result<Value> {
         }
         _ => return Err(bad(c, "target must be curve, hue, sat or lum")),
     }
-    s.set_develop(id, d, label)?;
+    s.edit_develop(id, d, label)?;
     Ok(Value::Object(changed))
 }
 
@@ -190,7 +190,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 let mut d = (*s.develop_of(id).unwrap_or_default()).clone();
                 d.point_colors.push(sample);
                 let i = d.point_colors.len() - 1;
-                s.set_develop(id, d, "Point Color")?;
+                s.edit_develop(id, d, "Point Color")?;
                 Ok(json!({"index": i, "lum": sample.lum, "chroma": sample.chroma, "hue": sample.hue}))
             }
         ),
@@ -212,7 +212,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 return Err(bad(c, "no such sample"));
             }
             d.point_colors.remove(i);
-            s.set_develop(id, d, "Delete Point Color")?;
+            s.edit_develop(id, d, "Delete Point Color")?;
             Ok(Value::Null)
         }),
     ]

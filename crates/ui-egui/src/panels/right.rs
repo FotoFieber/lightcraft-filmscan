@@ -75,6 +75,23 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             }
             return;
         };
+        // a video has no frame to develop: its tools say so instead of showing sliders that change nothing
+        let develop_tool = matches!(
+            app.ui.right,
+            RightPanel::Edit
+                | RightPanel::Profiles
+                | RightPanel::Crop
+                | RightPanel::Remove
+                | RightPanel::Masking
+                | RightPanel::RedEye
+                | RightPanel::Negative
+        );
+        if develop_tool && app.session.catalog.photo(id).is_some_and(|p| p.is_video()) {
+            let r = ui.max_rect();
+            ui.allocate_rect(r, egui::Sense::hover());
+            super::empty_message(ui, r, "Video", "Developing videos is not possible yet");
+            return;
+        }
         // the Edit panel's histogram stays above its sliders as they scroll (#2679)
         if app.ui.right == RightPanel::Edit && app.ui.histogram {
             ui.spacing_mut().item_spacing.y = 0.0;

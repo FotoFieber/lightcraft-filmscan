@@ -180,6 +180,7 @@ pub(super) fn row_step(p: &Value) -> isize {
 
 pub(super) fn rotate(s: &mut Session, p: &Value, cw: bool) -> Result<Value> {
     let targets = s.targets(p)?;
+    s.require_developable(&targets)?;
     let mut ops = Vec::new();
     for id in targets {
         if let Some(before) = s.develop_of(id) {
@@ -204,6 +205,7 @@ pub(super) fn rotate(s: &mut Session, p: &Value, cw: bool) -> Result<Value> {
 
 pub(super) fn flip(s: &mut Session, p: &Value, horizontal: bool) -> Result<Value> {
     let targets = s.targets(p)?;
+    s.require_developable(&targets)?;
     let mut ops = Vec::new();
     for id in targets {
         if let Some(d) = s.develop_of(id) {

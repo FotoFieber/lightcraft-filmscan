@@ -378,7 +378,7 @@ fn apply_effect(s: &mut Session, p: &Value) -> Result<Value> {
     let mine = set_masks(&d, &ids);
     let photos = 1 + others.len();
     if others.is_empty() {
-        s.set_develop(id, mine, &label)?;
+        s.edit_develop(id, mine, &label)?;
     } else {
         // one undo step for every photo
         let mut ops: Vec<_> = s.develop_op(id, mine, &label).into_iter().collect();
