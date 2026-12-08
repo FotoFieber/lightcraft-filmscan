@@ -892,7 +892,7 @@ fn paint_cell_thumbnail(
     let ThumbFlags { square, state, onscreen, ppp, aspect, video } = flags;
     let size = thumb_px(img_rect.width().max(img_rect.height()), ppp);
     request_thumb(app, id, size, if onscreen { 10 } else { 5 });
-    if let Some(tex) = app.renderer.thumb(id) {
+    let (photo_rect, failure) = if let Some(tex) = app.renderer.thumb(id) {
         let [tw, th] = tex.size;
         // Preserve the decoded preview's ratio when it differs from the catalog dimensions.
         let fit = super::detail::fit_texture_rect(img_rect, [tw, th]);
@@ -914,8 +914,9 @@ fn paint_cell_thumbnail(
         crate::thumb::paint_placeholder(p, ph, t);
         // not drawn yet (or unreadable): the selection is still visible
         selection_ring(p, t, ph, state);
-        (ph, app.renderer.failure(Slot::Thumb(id)).map(str::to_owned))
-    }
+        (ph, app.renderer.thumb_failure(id).map(str::to_owned))
+    };
+    (photo_rect, failure)
 }
 
 #[allow(clippy::too_many_arguments)]
