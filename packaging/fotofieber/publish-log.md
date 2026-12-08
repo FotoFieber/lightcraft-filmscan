@@ -2,6 +2,24 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-08: local build 0.22.0+filmscan.10 (videos refuse develop edits; upstream main)
+
+- Upstream `main` merged (`b85f17af5`, 177 commits, no new release tag, catalog format still 15). Two conflicts:
+  - `cmd/develop.rs`: upstream rewrote the `develop.auto` loop; our negative inversion before Auto Tone is kept in it.
+  - `panels/grid.rs`: upstream's `thumb_failure` taken, beside our video tile.
+- Fix: `develop.set` and the other develop commands accepted a video and only marked it edited (reported on #2822;
+  reproduced on `.9`). Commands that target only videos now fail with "a video can't be developed yet", a mixed
+  selection leaves the videos out, and the develop tools show a note. Reset still works. `set_develop` itself is
+  unchanged, so what a catalog already holds (e.g. from a Lightroom import) stays writable. Nothing posted upstream.
+- `test.sh --offline`: fmt and clippy pass. 14 known failures. One more,
+  `tests::face_models::detect_replaces_only_earlier_detections_and_is_one_undo_step`, passed 5 of 5 runs alone
+  (fails under load). Two tests listed as known passed (`corpus_raf_colour_and_white_balance`,
+  `nikon_and_fujifilm_bodies_decode_like_the_camera_jpeg`): check and remove. 18 tests skipped their checks.
+- Checked with the packaged `lightcraft-cli`: `develop.set` on a clip is refused, the clip stays unedited, and a
+  headless screenshot shows the note. Not tried: the window itself, Mac and Windows.
+- `.deb` SHA256 `1bd04ddc2e863ac697dd6da1635b59353d48b3e558a7f41583584620dd79ca2a`, built from `d82eb877d`.
+- Not pushed, not published.
+
 ## 2026-12-07: local build 0.22.0+filmscan.9 (video import)
 
 **Upstream**
