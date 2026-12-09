@@ -55,6 +55,9 @@ pr_of() {
   return 1
 }
 
+# Video import: the commits of two open upstream pull requests, all by one author, so matched by author, not subject.
+VIDEO_AUTHOR="${VIDEO_AUTHOR:-d-rouge}"
+
 # Our commits by kind, from the subject.
 kind_of() {
   case "$1" in
@@ -65,9 +68,12 @@ kind_of() {
   esac
 }
 
-from_prs="" ours_fix="" ours_zap="" ours_i18n="" ours_build="" n_ours=0
+video_hashes=" $(git -C "$ROOT" log --no-merges --author="$VIDEO_AUTHOR" --format='%H' "$BASE..$REF" ${not_up[@]+"${not_up[@]}"} | tr '\n' ' ')"
+from_video="" from_prs="" ours_fix="" ours_zap="" ours_i18n="" ours_build="" n_ours=0
 while IFS=$'\t' read -r hash email subject; do
-  if pr="$(pr_of "$subject")"; then
+  if [[ "$video_hashes" == *" $hash "* ]]; then
+    from_video+="$(line "$hash" "$email" "$subject")"$'\n'
+  elif pr="$(pr_of "$subject")"; then
     links=""
     for n in $pr; do links+="${links:+, }[#$n](https://github.com/$UPSTREAM/pull/$n)"; done
     from_prs+="$(line "$hash" "$email" "$subject") — $links"$'\n'
@@ -90,6 +96,11 @@ if [[ -n "$prev" ]]; then
   while IFS=$'\t' read -r hash email subject; do
     since+="$(line "$hash" "$email" "$subject")"$'\n'
   done < <(git -C "$ROOT" log --reverse --no-merges --format='%H%x09%ae%x09%s' "$prev..$REF" "^$BASE" ${not_up[@]+"${not_up[@]}"})
+fi
+
+video_block=""
+if [[ -n "$from_video" ]]; then
+  video_block="### 2b. Video import, from open upstream pull requests by [@d-rouge](https://github.com/d-rouge)"$'\n\n'"Not yet merged upstream: [#2822](https://github.com/$UPSTREAM/pull/2822) (import and catalog MP4, MOV and M4V clips) and [#4121](https://github.com/$UPSTREAM/pull/4121) (Remove Location Info checks embedded metadata before an Original copy), which it depends on. Adapted by us while merging: the clip metadata reader uses #4121's reworked XMP parser and checks a clip's place properties itself, and the catalog format number is not raised."$'\n\n'"$from_video"$'\n'
 fi
 
 # A new upstream release since the previous release of this build gets one line: its commits are not ours.
@@ -134,13 +145,9 @@ if [[ -n "$other_install" ]]; then
   platforms=""
   [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-macos-universal.zip" ]] && platforms="macOS"
   [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-windows-x64.zip" ]] && platforms+="${platforms:+ and }Windows"
-  # What was tried for 0.22.0+filmscan.8: the maintainer ran the Windows build in a VM and the macOS app in a macOS 26
-  # VM on an Intel CPU (2026-12-06); the app test on GitHub Macs (fotofieber-mactest.yml, runs 47683111649 on Apple
-  # silicon, 47683114308 on Intel) passed, but on the Intel Mac the Rust tests did not finish (cancelled after 2 hours).
-  # Check all of this again before each release.
+  # What the maintainer tried for this version, one sentence per platform. Empty until someone did; check
+  # again before each release.
   tested=""
-  [[ "$platforms" == *Windows* ]] && tested+=" The maintainer has tried this version's **Windows build** and it works."
-  [[ "$platforms" == *macOS* ]] && tested+=" The maintainer started the **macOS app** in a macOS 26 virtual machine (Intel) and it runs; Apple silicon was not tried on real hardware. An automated app test on a GitHub Mac with Apple silicon passed (app start, Zap! on synthetic negatives, exports compared with Linux, the Rust tests); on an Intel Mac everything but the Rust tests, which did not finish, passed."
   other_install+="> [!WARNING]"$'\n'"> **Use at your own risk.** The $platforms builds come from GitHub Actions (\`.github/workflows/fotofieber-build.yml\`) and are not signed. GitHub checks that the command-line tool starts and renders the demo library.${tested} Keep backups of your photos, and please [report](https://github.com/$FORK/issues) what works and what doesn't."$'\n\n'
 fi
 
@@ -218,7 +225,7 @@ Corral ([@manueldeprada](https://github.com/manueldeprada)) after the review by
 [@eliets2](https://github.com/eliets2).
 
 $from_prs
-### 3. Our own changes ($n_ours commits)
+${video_block}### 3. Our own changes ($n_ours commits)
 
 **Keeping parts 2–4 working on the current upstream**
 
