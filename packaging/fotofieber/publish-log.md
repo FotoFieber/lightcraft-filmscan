@@ -2,6 +2,21 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-09: release preparation 0.22.0+filmscan.12 (everything since filmscan.5, with video import)
+
+- Upstream: no new release (v0.22.0 newest). `main` merged twice today (`61da62674`, then `433c2bc38` with "Keep texture
+  when luminance noise-reduction contrast is raised"); catalog format 15 on `main` and here (14 in v0.22.0).
+  #3985 `2404f941`, #3986 `a529bdb2`, #3987 `a9d3c229` unchanged, open; #3623 is now closed; #2822 `9eb9206cf` and #4121
+  `aa7a44a06` open, changes requested; #5157 and our #4504 open. Fix branches `cr-2-pipeline` `f84a8499`,
+  `cr-3-engine` `4c800191`, `cr-4-panel` `bc02c044` unchanged.
+- Decisions (user, 2026-12-09): the release includes the video import (credited to d-rouge, no playback, no poster
+  frame); the "ArtCraft Launcher" texts for agents stay as they are; the new upstream commit is taken in.
+- `test.sh` on `f7553b38e`: 14 known failures, plus `filmstrip_stack_badge_expands_and_collapses_the_stack` (known
+  timing flake, passed 5 of 5 alone). 18 tests skipped their checks. fmt, clippy, heif, parity, layers, assets, roots,
+  wasm, `gpu_matches_cpu` and Zap! on real scans passed.
+- `release-notes.sh` credits the video commits by author (section 2b) and no longer claims what was tried.
+- `.deb` SHA256 `2455d00818ae93ce6d45b649a1224a663e26552afd0ab860a6e4f564fd9b9f63`, built from `c9656c4dc`.
+
 ## 2026-12-09: local build 0.22.0+filmscan.11 (upstream main)
 
 - Upstream `main` merged (`61da62674`, 200 commits, no new release tag, catalog unchanged). `LOOK_VERSION` 31→32 and
