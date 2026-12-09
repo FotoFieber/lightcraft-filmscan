@@ -2,6 +2,19 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-09: local build 0.22.0+filmscan.11 (upstream main)
+
+- Upstream `main` merged (`61da62674`, 200 commits, no new release tag, catalog unchanged). `LOOK_VERSION` 31→32 and
+  `RENDER_CACHE_VERSION` 92→93, so previews are rendered again. Four conflicts:
+  - `panels/detail.rs`: upstream's `render_size` taken; our `uncropped` (film base picking) kept.
+  - `README.md`, `docs/web.md`: ours. `docs/parity-checklist.md`: ours plus upstream's export `rights`.
+- Convert Negative PR heads were not re-checked this round.
+- `test.sh`: 14 known failures. One more, `tests::face_models::detect_replaces_only_earlier_detections_and_is_one_undo_step`,
+  passed 5 of 5 runs alone (also failed under load last time). 18 tests skipped their checks. Two tests listed as known
+  passed again and were removed from the list.
+- Checked: release `lightcraft-cli snapshot --demo`. Not tried: the window itself, real scans by hand, Mac and Windows.
+- Installed as `lightcraft-cn` (previous: `.0220-10.bak`). No `.deb`. Not pushed, not published.
+
 ## 2026-12-08: local build 0.22.0+filmscan.10 (videos refuse develop edits; upstream main)
 
 - Upstream `main` merged (`b85f17af5`, 177 commits, no new release tag, catalog format still 15). Two conflicts:

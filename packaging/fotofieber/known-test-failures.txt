@@ -12,8 +12,6 @@ cr3_corpus::canon_rp_craw_sensor_is_exact upstream #4158
 cr3_corpus::canon_rp_crop_mode_craw_sensor_is_exact upstream #4158
 cr3_corpus::canon_rp_crop_mode_lossless_sensor_is_exact upstream #4158
 cr3_corpus::canon_rp_lossless_sensor_is_exact upstream #4158
-camera_preview::tests::corpus_raf_colour_and_white_balance upstream #4159
 files::tests::corpus_rw2_distortion_matches_the_camera_jpeg upstream #4160
-body_corpus::nikon_and_fujifilm_bodies_decode_like_the_camera_jpeg upstream #4469 (X100VI)
 corpus::corpus_panasonic_encodings no upstream issue found 2026-12-05 (FZ8 defect markers)
 coverage_sweep_corpus::coverage_sweep_sensor_decodes_are_pinned no upstream issue found 2026-12-05 (coverage-5140.dng samples)
