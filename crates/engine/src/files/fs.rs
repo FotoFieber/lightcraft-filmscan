@@ -365,6 +365,8 @@ fn probe_video_file(f: &mut std::fs::File, path: &str, file_len: u64, sniffed: l
         orientation: v.orientation,
         preview_only: None,
         duration: v.duration,
+        proraw_local_tone: false,
+        stated_orientation: None,
         embedded_lens: None,
     })
 }

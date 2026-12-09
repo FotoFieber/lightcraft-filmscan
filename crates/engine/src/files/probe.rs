@@ -257,6 +257,8 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
             orientation: v.orientation,
             preview_only: None,
             duration: v.duration,
+            proraw_local_tone: false,
+            stated_orientation: None,
         });
     }
     let fmt = fmt.ok_or("unrecognized file format")?;

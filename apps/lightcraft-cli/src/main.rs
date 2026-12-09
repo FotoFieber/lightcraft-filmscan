@@ -904,8 +904,8 @@ fn render(args: &[String]) -> Result<(), String> {
         }
         eprintln!("lightcraft-cli: added to Apple Photos: {photos}");
     }
-    let paths: Vec<_> = sidecars.iter().map(|(path, _)| path).collect();
-    println!("{}", json!({"path": output, "width": e.width, "height": e.height, "sidecars": paths, "ms": started.elapsed().as_millis()}));
+    let paths = e.get("sidecars").cloned().unwrap_or_else(|| json!([]));
+    println!("{}", json!({"path": output, "width": e["width"], "height": e["height"], "sidecars": paths, "ms": started.elapsed().as_millis()}));
     Ok(())
 }
 
