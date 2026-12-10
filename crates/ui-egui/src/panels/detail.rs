@@ -252,6 +252,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let before_img = in_pane(areas[0], img_rect);
     let before_target = in_pane(areas[0], target_rect);
     app.image_rect = Some(img_rect);
+    app.after_pane = Some(if split { main_area } else { canvas });
     // request renders: the loupe at display resolution (drafts during drags)
     let interacting = app.session.interaction.is_some();
     let overlay = view_overlay(app, &d);
@@ -729,7 +730,7 @@ fn render_status_pill(
     split: bool,
     crop_tool: bool,
 ) {
-    if photo.is_video() || !(rendering || failed.is_some()) {
+    if photo.is_video() || !(rendering || failed.is_some() || crate::thumb::offline_original(app, photo).is_some()) {
         return;
     }
     let over = if crop_tool { canvas } else { img_rect.intersect(if split { main_area } else { canvas }) };
@@ -747,8 +748,16 @@ fn status_pill(
     nav: Option<Rect>,
     failed: Option<&str>,
 ) {
+    // shown from the cache or a smart preview: say that the original is not there (edits may not reach it)
+    let offline = if failed.is_none() { crate::thumb::offline_original(app, photo) } else { None };
     match failed {
         Some(e) => failed_pill(ui, app, photo, canvas, over, nav, "loupe:renderFailed", e),
+        None if offline.is_some() => {
+            let text = crate::thumb::offline_headline(offline == Some(true));
+            let r = loupe_pill(ui, canvas, over, nav, "loupe:offline", text, true);
+            ui.interact(r, egui::Id::unique(("loupe-offline", photo.id.0)), egui::Sense::hover())
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+        }
         None if app.ui.settings.loupe_messages => {
             loupe_pill(ui, canvas, over, nav, "loupe:rendering", crate::i18n::tr("Rendering…"), false);
         }
