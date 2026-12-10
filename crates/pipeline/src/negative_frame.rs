@@ -309,13 +309,19 @@ fn detect_at(src: &Rgb32f, ratio: Option<f64>, thin: bool) -> Result<Frame, Stri
             (guess, light) = (b, Light { lum: of.lum.min(open), ..of });
         }
     }
+    // the film's own margin is the base, where the guess is far darker (picture taken for rebate)
+    let along_x = film.width() >= film.height();
+    let plateau = edge_plateau(src, (w, h), angle, film, along_x, threshold);
+    if let Some(b) = plateau.base.filter(|b| luma_f64(b) > f64::from(luma(guess)) * EDGE_OVER_REBATE) {
+        guess = b.map(|x| x as f32);
+    }
     let dist = distance(&turned, &guess, threshold, &light);
     let lum = turned.map(|p| (luma(p).max(0.0) + 1e-4).ln());
     // the film runs along the sprocket holes, else along the film's longer side
-    let along_x = film.width() >= film.height();
     let gaps = frame_gaps(&lum, &turned, film, &holes, threshold, &light);
     let contrast = film_contrast(&dist, film);
-    let scan = Scan { dist: &dist, lum: &lum, img: &turned, light: &light, threshold, contrast, film, gaps: &gaps, along_x, thin };
+    let scan =
+        Scan { dist: &dist, lum: &lum, img: &turned, light: &light, threshold, contrast, film, gaps: &gaps, along_x, thin, margin: plateau.depth };
     let cands = Side::ALL.map(|side| scan.candidates(side));
     let ratio = ratio.filter(|r| r.is_finite() && *r > 0.0).map(|r| if along_x { r } else { 1.0 / r });
     let (mut picture, sides_found) = choose(&cands, film, ratio).ok_or("no film frame found")?;
@@ -336,7 +342,7 @@ fn detect_at(src: &Rgb32f, ratio: Option<f64>, thin: bool) -> Result<Frame, Stri
         Some(b) => Some(b),
         None => {
             let rebate = rebate_base(&turned, film, picture, threshold, &light);
-            let edge = edge_plateau_base(src, (w, h), angle, film, along_x, threshold).filter(|e| as_bright_as_the_picture(&turned, picture, e));
+            let edge = plateau.base.filter(|e| as_bright_as_the_picture(&turned, picture, e));
             // a rebate far darker than the film's own margin is picture the crop left outside
             match (rebate, edge) {
                 (Some(r), Some(e)) if luma_f64(&e) > luma_f64(&r) * EDGE_OVER_REBATE => Some(e),
@@ -1223,6 +1229,8 @@ struct Scan<'a> {
     along_x: bool,
     /// The film was found as thin ([`detect`]'s second look): its rebate may be fogged unevenly.
     thin: bool,
+    /// How far the film's margin reaches along each long side, `[near, far]` ([`edge_plateau`]).
+    margin: [Option<usize>; 2],
 }
 
 impl Scan<'_> {
@@ -1286,6 +1294,21 @@ impl Scan<'_> {
         let (_, across) = film_edge(self.film, side, self.size());
         let reach = ((across as f64) * SEARCH) as usize;
         let mut out = self.edge_cands(side, reach);
+        // a flat margin along the film's edge that the picture follows: the picture starts behind it
+        // (where no rebate shows, the scan's edge steps are the margin's own)
+        match self.margin_depth(side) {
+            // (only where the scan shows no rebate edge: the picture is said to reach the film's edge)
+            (Some(d), _) if out.iter().all(|c| c.gap || c.depth == 0) => {
+                out.retain(|c| c.gap);
+                out.push(Cand { depth: d, cost: 0.0, gap: false });
+            }
+            // the side across from a margin that shows only there is covered just as deep, where
+            // this side shows nothing of its own
+            (None, Some(d)) if out.iter().all(|c| c.gap) => {
+                out.push(Cand { depth: d, cost: MARGIN_ACROSS_COST, gap: false });
+            }
+            _ => {}
+        }
         // a gap between frames on this side: what lies before its inner edge is the gap itself or a
         // neighbour's piece, never the picture (a bright gap at the film's edge looks like picture
         // reaching the edge). Two gaps can't both be within reach (a whole frame lies between
@@ -1294,6 +1317,16 @@ impl Scan<'_> {
             out.retain(|c| c.depth >= inner);
         }
         out
+    }
+
+    /// The depth of the margin on `side` and on the side across from it, when `side` is one of the
+    /// film's long sides.
+    fn margin_depth(&self, side: Side) -> (Option<usize>, Option<usize>) {
+        match (self.along_x, side) {
+            (true, Side::Top) | (false, Side::Left) => (self.margin[0], self.margin[1]),
+            (true, Side::Bottom) | (false, Side::Right) => (self.margin[1], self.margin[0]),
+            _ => (None, None),
+        }
     }
 
     /// [`Self::candidates`] before the gaps rule out what lies outside them.
@@ -1591,7 +1624,8 @@ fn full_at(src: &Rgb32f, m: &[[f32; 3]; 3], dims: (usize, usize), back: &Affine,
 /// per side, the median profile across the edge from the film's edge inward has a plateau of even
 /// brightness that the picture's far darker level follows. The base is the plateau's colour,
 /// the two sides averaged when they agree.
-fn edge_plateau_base(src: &Rgb32f, dims: (usize, usize), angle: f64, film: Px, along_x: bool, threshold: f32) -> Option<[f64; 3]> {
+fn edge_plateau(src: &Rgb32f, dims: (usize, usize), angle: f64, film: Px, along_x: bool, threshold: f32) -> EdgePlateau {
+    let none = EdgePlateau { base: None, depth: [None; 2] };
     let m = REC2020.to_space(&SRGB).to_f32();
     let back = Affine::rotate_about(-angle.to_radians(), Point::new(dims.0 as f64 / 2.0, dims.1 as f64 / 2.0));
     // analysis pixels per full-size pixel
@@ -1600,12 +1634,13 @@ fn edge_plateau_base(src: &Rgb32f, dims: (usize, usize), angle: f64, film: Px, a
     let n = (EDGE_REACH * across / step) as usize;
     let min_run = EDGE_MIN_PX.max((EDGE_MIN_SHARE * across / step) as usize);
     if n < min_run + EDGE_RAMP_PX + 8 {
-        return None;
+        return none;
     }
     let (a0, a1, b0, b1) = if along_x { (film.y0, film.y1, film.x0, film.x1) } else { (film.x0, film.x1, film.y0, film.y1) };
     let span = (b1 - b0) as f64;
     let mut found: Vec<[f32; 3]> = Vec::new();
-    for (outer, inward) in [(a0 as f64, 1.0), (a1 as f64, -1.0)] {
+    let mut depth = [None; 2];
+    for (side, (outer, inward)) in [(a0 as f64, 1.0), (a1 as f64, -1.0)].into_iter().enumerate() {
         let prof: Vec<[f32; 3]> = (0..n)
             .map(|i| {
                 let a = outer + inward * (i as f64 + 0.5) * step;
@@ -1621,7 +1656,7 @@ fn edge_plateau_base(src: &Rgb32f, dims: (usize, usize), angle: f64, film: Px, a
         let lum: Vec<f32> = prof.iter().map(|p| luma(*p)).collect();
         // the film starts where the profile leaves the holder's black
         let Some(i0) = lum.iter().position(|l| *l > threshold) else { continue };
-        let level = median(lum[i0..(i0 + 4).min(n)].to_vec())?;
+        let Some(level) = median(lum[i0..(i0 + 4).min(n)].to_vec()) else { continue };
         let mut e = i0;
         while e < n && lum[e] <= level * EDGE_FLAT && lum[e] >= level / EDGE_FLAT {
             e += 1;
@@ -1637,6 +1672,8 @@ fn edge_plateau_base(src: &Rgb32f, dims: (usize, usize), angle: f64, film: Px, a
         let inner: Vec<[f32; 3]> = prof[i0 + 2..e.saturating_sub(3).max(i0 + 3)].to_vec();
         if let Some(c) = channel_median(&inner) {
             found.push(c);
+            // the picture starts where the plateau ends (the pixel after it is blur)
+            depth[side] = Some(((e as f64 + 1.0) * step).round() as usize);
         }
     }
     let pick = match found.as_slice() {
@@ -1651,9 +1688,21 @@ fn edge_plateau_base(src: &Rgb32f, dims: (usize, usize), angle: f64, film: Px, a
                 *b
             }
         }
-        _ => return None,
+        _ => return EdgePlateau { base: None, depth },
     };
-    Some(pick.map(|x| f64::from(x).clamp(0.0, 1.0)))
+    EdgePlateau { base: Some(pick.map(|x| f64::from(x).clamp(0.0, 1.0))), depth }
+}
+
+/// What a side costs whose margin is taken from the side across from it.
+const MARGIN_ACROSS_COST: f64 = 0.3;
+
+/// What the film's margin along its long sides shows ([`edge_plateau`]).
+struct EdgePlateau {
+    /// The margin's colour: the film base.
+    base: Option<[f64; 3]>,
+    /// How far each long side's margin reaches in from the film's edge (analysis pixels), `[near,
+    /// far]` as [`Frame::holes`]: the picture starts there.
+    depth: [Option<usize>; 2],
 }
 
 /// A film base is the thinnest film there is: at least about as bright as the brightest of the
@@ -1836,6 +1885,18 @@ mod tests {
         let f = detect(&s, None).unwrap();
         let b = f.base.expect("the margin shows the base");
         assert!(b.iter().zip([0.62, 0.40, 0.26]).all(|(a, w)| (a - w).abs() < 0.04), "{b:?} in {f:?}");
+    }
+
+    #[test]
+    fn a_picture_to_the_films_edge_starts_behind_the_margin_on_both_sides() {
+        let m = SRGB.to_space(&REC2020).to_f32();
+        let s = Rgb32f::from_fn(3000, 2000, |x, y| {
+            let p = margin_only(x as f64 + 0.5, y as f64 + 0.5);
+            m.map(|r| r[0] * p[0] + r[1] * p[1] + r[2] * p[2])
+        });
+        let f = detect(&s, None).unwrap();
+        // (the margin is 20 of 2000 rows on each side)
+        assert!(f.picture.y0 >= 0.009 && 1.0 - f.picture.y1 >= 0.009, "{f:?}");
     }
 
     #[test]
