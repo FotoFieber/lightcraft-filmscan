@@ -1887,7 +1887,9 @@ fn photos_of_one_batch_with_the_same_name_never_replace_or_skip_each_other() {
         };
         let mut placer = Placer::new(&o, &to, &mut write, &|_| false, false);
         for (i, bytes) in [b"raw", b"jpg"].into_iter().enumerate() {
-            placer.place(lightcraft_catalog::PhotoId(i as u64 + 1), "IMG_0001.jpg".into(), None, None, &guard, Ok(Ran::Exported(exported(bytes)))).unwrap();
+            placer
+                .place(lightcraft_catalog::PhotoId(i as u64 + 1), "IMG_0001.jpg".into(), None, None, &guard, Ok(Ran::Exported(exported(bytes))))
+                .unwrap();
         }
         let out = std::mem::take(&mut placer.out);
         drop(placer);
