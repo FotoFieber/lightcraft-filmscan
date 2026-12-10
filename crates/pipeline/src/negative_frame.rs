@@ -332,7 +332,19 @@ fn detect_at(src: &Rgb32f, ratio: Option<f64>, thin: bool) -> Result<Frame, Stri
         return Err("no film frame found: too little of the frame's edges shows".into());
     }
     plausible(&picture, w, h)?;
-    let base = thinnest.map(|b| b.map(|x| f64::from(x).clamp(0.0, 1.0))).or_else(|| rebate_base(&turned, film, picture, threshold, &light));
+    let base = match thinnest.map(|b| b.map(|x| f64::from(x).clamp(0.0, 1.0))) {
+        Some(b) => Some(b),
+        None => {
+            let rebate = rebate_base(&turned, film, picture, threshold, &light);
+            let edge = edge_plateau_base(src, (w, h), angle, film, along_x, threshold).filter(|e| as_bright_as_the_picture(&turned, picture, e));
+            // a rebate far darker than the film's own margin is picture the crop left outside
+            match (rebate, edge) {
+                (Some(r), Some(e)) if luma_f64(&e) > luma_f64(&r) * EDGE_OVER_REBATE => Some(e),
+                (Some(r), _) => Some(r),
+                (None, e) => e,
+            }
+        }
+    };
     let norm = |r: Px| Rect::new(r.x0 as f64 / w as f64, r.y0 as f64 / h as f64, r.x1 as f64 / w as f64, r.y1 as f64 / h as f64);
     let across = if along_x { h } else { w } as f64;
     let holes = holes.map(|o| o.map(|b| Holes { outer: b.outer as f64 / across, inner: b.inner as f64 / across, whole: b.whole }));
@@ -1534,6 +1546,131 @@ fn rebate_base(img: &Rgb32f, film: Px, pic: Px, threshold: f32, light: &Light) -
     channel_median(&v).map(|c| c.map(|x| f64::from(x).clamp(0.0, 1.0)))
 }
 
+/// How many places along a film edge the full-size profile across it is read at.
+const EDGE_POSITIONS: usize = 33;
+
+/// The film's outer margin along each long side is read at full size over this share of the film's
+/// extent across.
+const EDGE_REACH: f64 = 0.07;
+/// A plateau's brightness stays within this factor of its level.
+const EDGE_FLAT: f32 = 1.12;
+/// A plateau is at least this many full-size pixels (and this share of the extent across) long.
+const EDGE_MIN_PX: usize = 6;
+const EDGE_MIN_SHARE: f64 = 0.003;
+/// Past the plateau's end, the picture is within this many pixels at most this much of the
+/// plateau's brightness (the scan's blur takes a few pixels to get there).
+const EDGE_RAMP_PX: usize = 12;
+const EDGE_DROP: f32 = 0.6;
+/// A film margin this many times brighter than the rebate found inside the crop is the base, the
+/// rebate being picture the crop took for rebate.
+const EDGE_OVER_REBATE: f64 = 2.0;
+/// A plateau must be at least this share of the picture's brightest ([`as_bright_as_the_picture`]).
+const EDGE_BRIGHTEST: f64 = 0.5;
+
+fn luma_f64(p: &[f64; 3]) -> f64 {
+    0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+}
+
+/// Plateaus of the two sides within this factor of each other are averaged; else the darker is
+/// taken (light only brightens).
+const EDGE_AGREE: f32 = 1.25;
+
+/// The scan at the point `(x, y)` of the straightened analysis image of size `dims` (`back`: from
+/// there to the analysis image), read from the full-size `src`, as linear sRGB.
+fn full_at(src: &Rgb32f, m: &[[f32; 3]; 3], dims: (usize, usize), back: &Affine, x: f64, y: f64) -> [f32; 3] {
+    let q = back.apply(Point::new(x, y));
+    let (fx, fy) = (q.x * src.width as f64 / dims.0 as f64, q.y * src.height as f64 / dims.1 as f64);
+    let v = src.sample_bilinear(fx as f32, fy as f32);
+    m.map(|r| r[0] * v[0] + r[1] * v[1] + r[2] * v[2]).map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 })
+}
+
+/// The film base from the outer margin of the film along its long sides, where the picture runs
+/// to the film's edge and [`rebate_base`] finds no rebate: a camera's gate shows a few lines of
+/// unexposed film there, only a few pixels wide on the analysis image and no brighter than the
+/// light around the film. Read at full size (a few thousand samples, not a pass over the scan):
+/// per side, the median profile across the edge from the film's edge inward has a plateau of even
+/// brightness that the picture's far darker level follows. The base is the plateau's colour,
+/// the two sides averaged when they agree.
+fn edge_plateau_base(src: &Rgb32f, dims: (usize, usize), angle: f64, film: Px, along_x: bool, threshold: f32) -> Option<[f64; 3]> {
+    let m = REC2020.to_space(&SRGB).to_f32();
+    let back = Affine::rotate_about(-angle.to_radians(), Point::new(dims.0 as f64 / 2.0, dims.1 as f64 / 2.0));
+    // analysis pixels per full-size pixel
+    let step = (dims.0 as f64 / src.width as f64).max(f64::EPSILON);
+    let across = if along_x { dims.1 } else { dims.0 } as f64;
+    let n = (EDGE_REACH * across / step) as usize;
+    let min_run = EDGE_MIN_PX.max((EDGE_MIN_SHARE * across / step) as usize);
+    if n < min_run + EDGE_RAMP_PX + 8 {
+        return None;
+    }
+    let (a0, a1, b0, b1) = if along_x { (film.y0, film.y1, film.x0, film.x1) } else { (film.x0, film.x1, film.y0, film.y1) };
+    let span = (b1 - b0) as f64;
+    let mut found: Vec<[f32; 3]> = Vec::new();
+    for (outer, inward) in [(a0 as f64, 1.0), (a1 as f64, -1.0)] {
+        let prof: Vec<[f32; 3]> = (0..n)
+            .map(|i| {
+                let a = outer + inward * (i as f64 + 0.5) * step;
+                let v: Vec<[f32; 3]> = (0..EDGE_POSITIONS)
+                    .map(|k| {
+                        let l = b0 as f64 + (0.2 + 0.6 * (k as f64 + 0.5) / EDGE_POSITIONS as f64) * span;
+                        if along_x { full_at(src, &m, dims, &back, l, a) } else { full_at(src, &m, dims, &back, a, l) }
+                    })
+                    .collect();
+                channel_median(&v).unwrap_or([0.0; 3])
+            })
+            .collect();
+        let lum: Vec<f32> = prof.iter().map(|p| luma(*p)).collect();
+        // the film starts where the profile leaves the holder's black
+        let Some(i0) = lum.iter().position(|l| *l > threshold) else { continue };
+        let level = median(lum[i0..(i0 + 4).min(n)].to_vec())?;
+        let mut e = i0;
+        while e < n && lum[e] <= level * EDGE_FLAT && lum[e] >= level / EDGE_FLAT {
+            e += 1;
+        }
+        if e - i0 < min_run || e + EDGE_RAMP_PX + 8 > n {
+            continue;
+        }
+        let after = lum[e..e + EDGE_RAMP_PX + 8].iter().copied().fold(f32::INFINITY, f32::min);
+        if after > level * EDGE_DROP {
+            continue;
+        }
+        // (the first and last pixels are the scan's blur)
+        let inner: Vec<[f32; 3]> = prof[i0 + 2..e.saturating_sub(3).max(i0 + 3)].to_vec();
+        if let Some(c) = channel_median(&inner) {
+            found.push(c);
+        }
+    }
+    let pick = match found.as_slice() {
+        [a] => *a,
+        [a, b] => {
+            let (la, lb) = (luma(*a), luma(*b));
+            if la.max(lb) <= la.min(lb).max(1e-6) * EDGE_AGREE {
+                [0, 1, 2].map(|c| (a[c] + b[c]) / 2.0)
+            } else if la < lb {
+                *a
+            } else {
+                *b
+            }
+        }
+        _ => return None,
+    };
+    Some(pick.map(|x| f64::from(x).clamp(0.0, 1.0)))
+}
+
+/// A film base is the thinnest film there is: at least about as bright as the brightest of the
+/// picture it surrounds (`EDGE_BRIGHTEST`: its 99th percentile on every third pixel). A plateau far
+/// darker than that is something else on the film's margin (a shadow, a fogged edge).
+fn as_bright_as_the_picture(img: &Rgb32f, pic: Px, base: &[f64; 3]) -> bool {
+    let mut v: Vec<f32> = Vec::new();
+    for y in (pic.y0..pic.y1).step_by(3) {
+        for x in (pic.x0..pic.x1).step_by(3) {
+            if let Some(p) = px(img, x, y) {
+                v.push(luma(p));
+            }
+        }
+    }
+    quantile(v, 0.99).is_none_or(|top| luma_f64(base) >= f64::from(top) * EDGE_BRIGHTEST)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1670,6 +1807,35 @@ mod tests {
         // the thinnest film is the base, not the fogged edge
         let b = f.base.expect("the rebate shows");
         assert!(b.iter().zip([0.25, 0.235, 0.28]).all(|(a, w)| (a - w).abs() < 0.03), "{b:?}");
+    }
+
+    /// A full-size scan (3000 x 2000) of a frame that runs to the film's edge: a margin of unexposed
+    /// film only 20 pixels high (7 on the analysis image) above and below, light on both sides
+    /// and a picture far denser than the base. The margin is nearly as bright as the light around the
+    /// film, so a threshold for light leaves it out.
+    fn margin_only(x: f64, y: f64) -> [f32; 3] {
+        const BASE_C: [f32; 3] = [0.62, 0.40, 0.26];
+        if !(40.0..2960.0).contains(&x) {
+            return [0.71, 0.46, 0.30];
+        }
+        if !(20.0..1980.0).contains(&y) {
+            return BASE_C;
+        }
+        let t =
+            0.08 + 0.12 * ((x / 37.0).sin() * (y / 23.0).cos()).abs() + if ((x / 190.0) as i32 + (y / 140.0) as i32) % 2 == 0 { 0.1 } else { 0.0 };
+        BASE_C.map(|c| c * t as f32)
+    }
+
+    #[test]
+    fn a_picture_to_the_films_edge_takes_its_base_from_the_margin() {
+        let m = SRGB.to_space(&REC2020).to_f32();
+        let s = Rgb32f::from_fn(3000, 2000, |x, y| {
+            let p = margin_only(x as f64 + 0.5, y as f64 + 0.5);
+            m.map(|r| r[0] * p[0] + r[1] * p[1] + r[2] * p[2])
+        });
+        let f = detect(&s, None).unwrap();
+        let b = f.base.expect("the margin shows the base");
+        assert!(b.iter().zip([0.62, 0.40, 0.26]).all(|(a, w)| (a - w).abs() < 0.04), "{b:?} in {f:?}");
     }
 
     #[test]
