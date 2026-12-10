@@ -2,6 +2,22 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-10: release preparation 0.22.0+filmscan.13 (Zap! film base and crop on full-frame scans)
+
+- Upstream: no new release (v0.22.0 newest). `main` merged (`b5ec448b8`, 34 commits: vectorscope, offline originals mark,
+  import/export fixes, Synchronize Folder); catalog format 16 on `main` and here (15 in filmscan.12). #3985 `2404f941`,
+  #3986 `a529bdb2`, #3987 `a9d3c229` unchanged, open; #2822 `3f798f98` (moved since filmscan.12, `CONFLICTING`) and #4121
+  `aa7a44a0` open, changes requested; #4504 and #5157 open. The new upstream export tests (#5331) call `place` with
+  `Exported`; ours takes `Ran` (video import), so the two calls are wrapped.
+- Ours: Zap! reads the film base from the margin at the film's long edges at full size (`8e63413b0`) and starts the crop
+  behind that margin on both sides (`2be100c21`), checked on the Lucky200 roll against the user's corrected XMPs: crops
+  within 2 % 8 → 10 of 10, 07101 found; all 365 truth crops within 1 % 132 → 142, within 2 % 174 → 182; one frame of
+  the 2026-11-14 roll got worse (`101705`, top edge 0.022 → 0.041). Runtime unchanged (about 0.5 ms). The 07096 angle is open.
+- `test.sh` on `43e1cd047`: 14 known failures; 18 tests skipped their checks; fmt, clippy, heif, parity, layers, assets,
+  roots, wasm, `gpu_matches_cpu` and Zap! on real scans passed. The user tested the local build and found it good.
+- `.deb` SHA256 `9601d181ea3cea164acc658a004d3d9200062c598d0f338d063aa4eb2e80298b`, built from `43e1cd047`.
+- Open: push `filmscan` to the fork and run the GitHub build for Windows and macOS, test them, notes check, publish.
+
 ## 2026-12-09: release preparation 0.22.0+filmscan.12 (everything since filmscan.5, with video import)
 
 - Upstream: no new release (v0.22.0 newest). `main` merged twice today (`61da62674`, then `433c2bc38` with "Keep texture
