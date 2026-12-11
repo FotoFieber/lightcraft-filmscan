@@ -2,6 +2,25 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-11: release preparation 0.22.0+filmscan.14 (upstream main of 2026-12-10)
+
+- Upstream: no new release (v0.22.0 newest). `main` merged (`df1bde850`, 121 commits after filmscan.13): HDR merge of JPEG
+  brackets (#4853/#4854), PQ/HLG PNG and HEIF decoded as linear light, a luma waveform and a scope menu on the histogram
+  (#5358), XMP rejects written as rating -1, import review thumbnails, folder-scan file sizes, lens profile messages, the
+  scrolling tool strip (#4711), Coolpix two-field NEFs. Catalog format unchanged.
+- Conflicts: `panels/strip.rs` (upstream split the strip into a top and a bottom group; our Film Scan button went into the
+  top group, `TOP_H` counts ten buttons, the strip test indexes moved by one) and `cmd/query.rs` (our video metadata rows kept
+  next to upstream's `scope_query`).
+- `test.sh` on `df1bde850`: 14 known failures, plus two new: the strip test (ours, fixed in `286ad8afc`) and
+  `tests::waveform::the_waveform_and_the_vectorscope_replace_each_other`, which also fails on a clean `origin/main`
+  (1 of 3 runs with fonts; the scope measurement thread races the switch), now in `known-test-failures.txt`. 18 tests
+  skipped their checks. fmt, clippy, heif, parity, layers, assets, roots and wasm passed. After the two fixes only the
+  strip tests were run again.
+- `.deb` SHA256 `df4323d53f25d8338d4d812947af2f851e97f3ab8f27086abfcf2c27c21bad6a`, built from `HEAD` (`Version 0.22.0+filmscan.14`).
+- Pushing: the pre-push hook blocked 43 upstream commits with agent trailers until `gh repo sync -b main` ran (user's OK,
+  2026-12-11); `filmscan` pushed at `99787aa1c`.
+- Open: GitHub build for Windows and macOS, notes, user's OK, publish.
+
 ## 2026-12-10: release preparation 0.22.0+filmscan.13 (Zap! film base and crop on full-frame scans)
 
 - Upstream: no new release (v0.22.0 newest). `main` merged (`b5ec448b8`, 34 commits: vectorscope, offline originals mark,
