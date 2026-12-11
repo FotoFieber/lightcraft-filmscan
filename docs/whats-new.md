@@ -339,6 +339,11 @@
 - Export Effect Presets… (`mask.exportEffects`) now refuses a path that is a photo's original or its XMP sidecar, as
   the other exports do, and writes the file atomically. It used to write the presets over whatever file it was given,
   and a failed write (a full disk) could leave a cut-off file where an earlier export was.
+### Import remembers where your copies go
+- The import review opens with the destination folder, folder structure (by day, by month, one folder or your custom
+  template, such as `{date:%Y}/{date:%m-%d}`) and file-name template of your last import that copied or moved photos,
+  so they no longer have to be set again each time. They are kept with the library. If the remembered folder isn't
+  there (a drive not connected), copies go to the library's Originals and the review says so (issue #3951).
 
 ### Film grain that looks like film (process V7)
 - Grain now comes from a simulated emulsion of crystal layers (after Aurélien Pierre's model): dense, soft and cloudy
