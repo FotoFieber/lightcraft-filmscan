@@ -2,6 +2,24 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-11: release preparation 0.22.0+filmscan.15 (upstream main of 2026-12-11, import review remembers where copies go)
+
+- Upstream: no new release (v0.22.0 newest). `main` merged (`9257d38c3`, 112 commits after filmscan.14): Lightroom-style crop
+  canvas (opt-in), several scopes as tabs under the histogram, zoom to 1600 %, Lens Blur under Auto Sync and presets,
+  export names that differ only in case or Unicode form never replace each other, Keyword List builds only visible rows,
+  bounded Lightroom catalog reading. Catalog format unchanged.
+- Conflicts: the export code (upstream replaced the `exists` callback by `Disk`; our Original copy and check hooks of the
+  video import now take a `Disk` too), `panels/detail.rs` (their wipe and crop code, our uncropped view for film-base picks),
+  and two new `Op::SetContent` sites that needed our `duration` field.
+- Open upstream PR #4034 (import review remembers destination, folder structure and names per library) merged in
+  (`d2758321f`, `CONFLICTING` upstream, so resolved here: our scan `listed` beside its `destination_missing`). Reviewer finding
+  fixed locally: a remembered folder that was gone when the review opened is no longer forgotten on confirming
+  (`ImportDialog::destination_gone`, test `a_gone_destination_stays_remembered_when_the_import_is_confirmed`). Not posted
+  upstream. The user tested the prefill in the local build.
+- `test.sh` on `d2758321f`: only the 14 known failures; 18 tests skipped their checks; the flaky waveform test passed this
+  time and stays listed. `.deb` SHA256 `ff3dc1e9e14c8888b9ee5aaf050caccd4be4121873e8c141cc36f642bbecd5d5`, built from `38003f915`.
+- Open: push, GitHub build for Windows and macOS, notes, user's OK, publish.
+
 ## 2026-12-11: release preparation 0.22.0+filmscan.14 (upstream main of 2026-12-10)
 
 - Upstream: no new release (v0.22.0 newest). `main` merged (`df1bde850`, 121 commits after filmscan.13): HDR merge of JPEG

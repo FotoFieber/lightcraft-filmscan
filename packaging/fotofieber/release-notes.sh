@@ -40,6 +40,7 @@ PRS=(
   "Convert Negative 3/4:|3986"
   "Convert Negative 4/4:|3987"
   "Convert Negative 2/4–4/4:|3985 3986 3987"
+  "LR-IMP: the import review remembers where copies go|4034"
 )
 
 commits() { git -C "$ROOT" log --reverse --no-merges --format='%H%x09%ae%x09%s' "$BASE..$REF" ${not_up[@]+"${not_up[@]}"}; }
