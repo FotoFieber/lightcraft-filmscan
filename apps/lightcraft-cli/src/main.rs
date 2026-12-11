@@ -882,7 +882,7 @@ fn render(args: &[String]) -> Result<(), String> {
         &o,
         &Destination { dir: String::new(), exact: Some(output.clone()) },
         &mut lightcraft_engine::export::write_file,
-        &|path| Path::new(path).exists(),
+        lightcraft_engine::export::Disk::native(),
         true,
         &mut |_, _| true,
         Some(&mut lightcraft_engine::export::copy_original),
