@@ -345,7 +345,7 @@ mod tests {
             }
             let before = buttons(&h);
             assert!(before[0].2, "{case}: Presets shows");
-            let (presets, more) = (before[0].1, before[8].1);
+            let (presets, more) = (before[0].1, before[9].1);
             assert!((more.bottom() - presets.top() - TOP_H).abs() < 0.5, "{case}: Presets to More is {TOP_H} high");
             wheel(&mut h, -2000.0);
             let after = buttons(&h);
@@ -358,7 +358,7 @@ mod tests {
                 assert!(before.iter().all(|b| b.2), "{case}: every button shows");
                 assert_eq!(before.iter().map(|b| b.1).collect::<Vec<_>>(), after.iter().map(|b| b.1).collect::<Vec<_>>(), "{case}: nothing scrolls");
                 let strip = h.view.ctx.content_rect(); // (the strip runs from under the top bar to the window's bottom)
-                let (top, bottom) = (presets.top() - Tokens::get(&h.view.ctx).top_bar_h, strip.bottom() - before[10].1.bottom());
+                let (top, bottom) = (presets.top() - Tokens::get(&h.view.ctx).top_bar_h, strip.bottom() - before[11].1.bottom());
                 assert!((top - bottom).abs() < 0.5, "{case}: Presets starts {top} below the strip's top, Info ends {bottom} above its bottom");
             }
         }
