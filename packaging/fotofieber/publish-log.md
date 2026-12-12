@@ -2,6 +2,21 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-12: release preparation 0.22.0+filmscan.16 (upstream main of 2026-12-12)
+
+- Upstream: no new release (v0.22.0 newest). `main` merged (`02b4d1c99`, 194 commits after filmscan.15): Channel Mixer,
+  process V18 (Whites and parametric curve fitted to Lightroom, hue-preserving tone curves), Waveform channels, smooth loupe
+  in big libraries, a too-big file fails its own import only, restart on a lost GPU device, export name fixes, read limits.
+- Conflicts: menus, tool cursor and state (their `mixerPicker` beside our `negBase`/`negGray`), the pickers' shared
+  `sample_point` (now samples the positive of a negative), 22 settings groups, `README.md` (ours kept).
+- PR #4034 still open upstream; our merge of it stays.
+- `test.sh`: two upstream test problems. The face model tests shared a temp folder (fixed here, `506a78ada`). The filmstrip
+  stack badge test is flaky on clean `origin/main` too (3 of 25), now listed; the waveform test is fixed upstream and
+  unlisted. The script was not run again after the list changed; only tooling and the version changed since.
+- New: `build-windows-vm.sh` (local Windows build). The user tried that build and found it good.
+- `.deb` SHA256 `e252c6c0f98ace2ce7edf4aa274335d0e906f60707773b10337c5b06718321bc`, built from `339bd974f`.
+- Open: push, GitHub build for Windows and macOS, macOS test, notes, user's OK, publish.
+
 ## 2026-12-11: release preparation 0.22.0+filmscan.15 (upstream main of 2026-12-11, import review remembers where copies go)
 
 - Upstream: no new release (v0.22.0 newest). `main` merged (`9257d38c3`, 112 commits after filmscan.14): Lightroom-style crop

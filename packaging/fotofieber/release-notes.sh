@@ -148,7 +148,7 @@ if [[ -n "$other_install" ]]; then
   [[ -f "$ROOT/dist/fotofieber/lightcraft-filmscan-$VERSION-windows-x64.zip" ]] && platforms+="${platforms:+ and }Windows"
   # What the maintainer tried for this version, one sentence per platform. Empty until someone did; check
   # again before each release.
-  tested=""
+  tested=" The maintainer tried a locally built Windows version of the same code (only the version number differs) on Windows 11 in a virtual machine; the ZIPs attached here and the macOS app were not tried by hand."
   other_install+="> [!WARNING]"$'\n'"> **Use at your own risk.** The $platforms builds come from GitHub Actions (\`.github/workflows/fotofieber-build.yml\`) and are not signed. GitHub checks that the command-line tool starts and renders the demo library.${tested} Keep backups of your photos, and please [report](https://github.com/$FORK/issues) what works and what doesn't."$'\n\n'
 fi
 
