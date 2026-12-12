@@ -55,6 +55,8 @@ pub struct ImportDefaults {
     pub copy_folder_template: String,
     /// …and the file-name template for the copies ("" = keep the names).
     pub copy_rename: String,
+    /// …and whether copied raws become DNG (the review's Copy as DNG; a move never converts).
+    pub copy_dng: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

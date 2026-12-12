@@ -68,6 +68,9 @@ fn prefs(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(v) = i.get("copyRename").and_then(Value::as_str) {
             d.copy_rename = v.trim().to_string();
         }
+        if let Some(v) = i.get("copyDng").and_then(Value::as_bool) {
+            d.copy_dng = v;
+        }
         match i.get("metadataPreset") {
             Some(Value::String(n)) if n.is_empty() || n == "none" => d.metadata_preset = None,
             Some(Value::String(n)) => {
@@ -126,7 +129,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Library Preferences",
         [],
         None,
-        "{import?: {rawPreset?: presetId|\"default\", otherPreset?: presetId|\"default\", perCamera?: bool, cameras?: [{camera: \"Make Model\", preset: presetId|null}], copyright?: text, creator?: text (given to imported photos without one), showOnCard?: bool (open the import review when a camera or card is connected), copyDestination?: folder|\"\" (Originals), copyOrganize?: \"\"|date|month|flat|custom, copyFolderTemplate?: text, copyRename?: text (where copies go: the import review opens with these; confirming a copy or move remembers them)}, camera?: {camera, preset?, remove?: bool}, cacheMb?: n (0 = default), forgetLocalDays?: n (forget untouched Local photos of folders not browsed for n days; 0 = never)} — develop defaults applied on import (raws / other images / per camera) and the thumbnail cache size, saved with the library → {xmp, import, cacheMb, forgetLocalDays, persistent}",
+        "{import?: {rawPreset?: presetId|\"default\", otherPreset?: presetId|\"default\", perCamera?: bool, cameras?: [{camera: \"Make Model\", preset: presetId|null}], copyright?: text, creator?: text (given to imported photos without one), showOnCard?: bool (open the import review when a camera or card is connected), copyDestination?: folder|\"\" (Originals), copyOrganize?: \"\"|date|month|flat|custom, copyFolderTemplate?: text, copyRename?: text, copyDng?: bool (copied raws become DNG) — where and how copies go: the import review opens with these; confirming a copy or move remembers them}, camera?: {camera, preset?, remove?: bool}, cacheMb?: n (0 = default), forgetLocalDays?: n (forget untouched Local photos of folders not browsed for n days; 0 = never)} — develop defaults applied on import (raws / other images / per camera) and the thumbnail cache size, saved with the library → {xmp, import, cacheMb, forgetLocalDays, persistent}",
         always,
         prefs
     )]
