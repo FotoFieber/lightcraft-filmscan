@@ -1183,6 +1183,7 @@ fn find_missing_verified_hit_must_still_match_the_recorded_content() {
         width: photo.width,
         height: photo.height,
         file_size: photo.file_size,
+        duration: photo.duration,
         content_hash: Some(lightcraft_preview::hash_bytes(b"different file").to_string()),
         preview_only: None,
         preview_checked: String::new(),

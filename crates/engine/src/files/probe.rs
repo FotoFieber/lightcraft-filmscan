@@ -251,6 +251,7 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
             file_size: bytes.len() as u64,
             captured,
             file_modified: None,
+            focal_length_35mm: md.focal_length_35mm,
             meta,
             as_shot_wb: None,
             content_hash,

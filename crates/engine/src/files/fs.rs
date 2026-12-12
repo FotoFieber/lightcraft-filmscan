@@ -358,6 +358,7 @@ fn probe_video_file(f: &mut std::fs::File, path: &str, file_len: u64, sniffed: l
         file_size: file_len,
         captured,
         file_modified: None,
+        focal_length_35mm: md.focal_length_35mm,
         meta,
         as_shot_wb: None,
         content_hash,
