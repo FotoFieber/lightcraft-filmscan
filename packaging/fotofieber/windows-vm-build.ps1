@@ -17,6 +17,8 @@ Invoke-Git -C $Src fetch -q $Bundle HEAD
 Invoke-Git -C $Src checkout -q --force --detach $Commit
 
 Remove-Item -Recurse -Force "$Src\dist" -ErrorAction SilentlyContinue
+# (cargo looks for the workspace from the current folder)
+Set-Location $Src
 & "$Src\packaging\fotofieber\build-windows.ps1"
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 Copy-Item "$Src\dist\fotofieber\*-windows-x64.zip", "$Src\dist\fotofieber\BUILT_FROM-windows" $Out -Force
