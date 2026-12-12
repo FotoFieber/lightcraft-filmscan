@@ -182,7 +182,9 @@ fn demo_with_yunet() -> Option<Session> {
         lightcraft_testkit::skip!(Model, "LC_YUNET_MODEL is not set");
         return None;
     };
-    let dir = temp("yunet");
+    // (a folder per call: `temp` empties it first, which would take the model from a test running beside this one)
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let dir = temp(&format!("yunet-{}", CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     let mut s = Session::with_demo();
     s.face_models_dir = Some(dir.join("models"));
     let r = s.execute("faces.models.install", &json!({"path": file.to_string_lossy(), "acknowledged": true}));
