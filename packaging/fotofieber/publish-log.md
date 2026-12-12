@@ -18,7 +18,8 @@ One entry per release, check or study, newest first. The procedure is in [publis
   upstream. The user tested the prefill in the local build.
 - `test.sh` on `d2758321f`: only the 14 known failures; 18 tests skipped their checks; the flaky waveform test passed this
   time and stays listed. `.deb` SHA256 `ff3dc1e9e14c8888b9ee5aaf050caccd4be4121873e8c141cc36f642bbecd5d5`, built from `38003f915`.
-- Open: push, GitHub build for Windows and macOS, notes, user's OK, publish.
+- Published 2026-12-12 as `v0.22.0-filmscan.15` from `e61976090`, with .deb, macOS (universal and CLI) and Windows. macOS test
+  run 48840406008 green after one rerun of two jobs GitHub had cancelled. Windows and macOS builds not tried by hand.
 
 ## 2026-12-11: release preparation 0.22.0+filmscan.14 (upstream main of 2026-12-10)
 
