@@ -194,6 +194,8 @@ pub struct UndoEntry {
     /// How the step's file moves treated each stem sidecar ([`rename::StemShares`]), reused by
     /// its undo and redo (issue #4713).
     pub(crate) stem_shares: rename::StemShares,
+    /// Session-only selection displaced by removing photos from the displayed album.
+    album_selection: Option<Box<(lightcraft_catalog::AlbumId, Selection)>>,
 }
 
 /// The one photo an undo step changes, when it changes exactly one through its edit, rating, flag,
@@ -850,6 +852,10 @@ impl Session {
     /// it is journaled all the same (replaying it leaves the same changes), and what is left of its rollback is the
     /// undo step: undoing it finishes the rollback. The error still reaches the caller.
     pub fn commit(&mut self, label: &str, op: Op) -> Result<()> {
+        let album_order = self.album_removal_order(&op);
+        if album_order.is_some() {
+            self.end_interaction()?;
+        }
         let fwd = op.clone();
         let (inv, failure) = match self.apply_through(op, Catalog::apply_new) {
             Ok(inv) => (inv, None),
@@ -870,6 +876,7 @@ impl Session {
                 i.superseded = Some((after, edited));
             }
         }
+        let album_selection = if failure.is_none() { self.follow_album_change(album_order, None) } else { None };
         self.pending_log.push(fwd);
         self.undo.push(UndoEntry {
             label: label.to_string(),
@@ -878,6 +885,7 @@ impl Session {
             retry_inverse: Vec::new(),
             retry_sidecars: Vec::new(),
             stem_shares: rename::StemShares::new(),
+            album_selection,
         });
         self.commits = self.commits.wrapping_add(1);
         if self.undo.len() > UNDO_LIMIT {
@@ -1052,6 +1060,7 @@ impl Session {
             retry_inverse: Vec::new(),
             retry_sidecars: Vec::new(),
             stem_shares,
+            album_selection: None,
         });
     }
 
@@ -1205,6 +1214,7 @@ impl Session {
 
     pub(crate) fn undo_step_with(&mut self, fs: &dyn rename::MoveFs) -> Result<String> {
         let mut e = self.undo.pop().ok_or_else(|| EngineError::Other("nothing to undo".into()))?;
+        let album_order = self.album_removal_order(&e.op);
         let redo = match self.apply_with_files(&mut e, fs) {
             Ok(r) => r,
             Err(err) => {
@@ -1217,6 +1227,7 @@ impl Session {
                 return Err(err);
             }
         };
+        let album_selection = self.follow_album_change(album_order, e.album_selection);
         self.show_undone(&e.op);
         self.pending_log.push(e.op);
         self.redo.push(UndoEntry {
@@ -1226,6 +1237,7 @@ impl Session {
             retry_inverse: Vec::new(),
             retry_sidecars: Vec::new(),
             stem_shares: std::mem::take(&mut e.stem_shares),
+            album_selection,
         });
         Ok(e.label)
     }
@@ -1252,6 +1264,7 @@ impl Session {
             retry_inverse: Vec::new(),
             retry_sidecars: Vec::new(),
             stem_shares: e.stem_shares.clone(),
+            album_selection: None,
         })
     }
 
@@ -1261,6 +1274,15 @@ impl Session {
 
     pub(crate) fn redo_step_with(&mut self, fs: &dyn rename::MoveFs) -> Result<String> {
         let mut e = self.redo.pop().ok_or_else(|| EngineError::Other("nothing to redo".into()))?;
+        let album_order = self.album_removal_order(&e.op);
+        // Finish the drag with its original Auto Sync selection. A new edit
+        // clears redo, so hold this entry out of the stack until it commits.
+        if (album_order.is_some() || e.album_selection.is_some())
+            && let Err(err) = self.end_interaction()
+        {
+            self.redo.push(e);
+            return Err(err);
+        }
         let undo = match self.apply_with_files(&mut e, fs) {
             Ok(r) => r,
             Err(err) => {
@@ -1271,6 +1293,7 @@ impl Session {
                 return Err(err);
             }
         };
+        let album_selection = self.follow_album_change(album_order, e.album_selection);
         self.show_undone(&e.op);
         self.pending_log.push(e.op);
         self.undo.push(UndoEntry {
@@ -1280,6 +1303,7 @@ impl Session {
             retry_inverse: Vec::new(),
             retry_sidecars: Vec::new(),
             stem_shares: std::mem::take(&mut e.stem_shares),
+            album_selection,
         });
         Ok(e.label)
     }
@@ -1287,7 +1311,8 @@ impl Session {
     /// After an undo or redo that changed one photo (its edit, rating, flag, label, metadata or
     /// versions), that photo becomes the active one, as in Lightroom Classic, so the change is on
     /// screen (issue #293). It joins the selection if it isn't in it; nothing changes for steps
-    /// that touch several photos, albums or files, or for a photo not in the current view.
+    /// that touch several photos or files, or for a photo not in the current view. Album
+    /// membership changes handle their own selection in `follow_album_change`.
     fn show_undone(&mut self, op: &Op) {
         let Some(id) = single_photo(op, 0) else { return };
         if self.selection.active == Some(id) || !self.visible().contains(&id) {
