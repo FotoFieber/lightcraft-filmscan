@@ -202,6 +202,7 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     ("section.optics", "Optics", Some("Cmd+5"), "Window>Edit Sections"),
     ("section.lensBlur", "Lens Blur", Some("Cmd+6"), "Window>Edit Sections"),
     ("section.calibration", "Calibration", None, ""),
+    ("section.channelMixer", "Channel Mixer", None, ""),
     // {on?}; no params toggles. Opening one Edit section closes the others.
     ("view.soloSections", "Solo Mode", None, "Window>Edit Sections"),
     ("tool.brush", "Brush", Some("B"), "Window>Tools"),
@@ -210,6 +211,8 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     ("tool.wbPicker", "White Balance Selector", Some("W"), "Window>Tools"),
     ("tool.negBase", "Film Base Selector", None, ""),
     ("tool.negGray", "Gray Point Selector", None, ""),
+    // the Channel Mixer's eyedropper (its button is in the section itself)
+    ("tool.mixerPicker", "Channel Mixer Neutral", None, "Window>Tools"),
     ("tool.none", "No Tool", None, ""),
     // brush size / feather of the active brush (Masking brush, Remove tool and its selected spot)
     ("brush.smaller", "Decrease Brush Size", Some("["), "Window>Tools"),
