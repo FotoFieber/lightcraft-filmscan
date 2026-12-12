@@ -102,6 +102,10 @@ tags or pushes anything.
    The builds are unsigned: an Apple Developer ID or a Windows code-signing certificate costs money and is the
    user's decision. Film Scan builds of these two get their own settings folder, library and app id through
    `LIGHTCRAFT_FILMSCAN=1` (`crates/engine/src/flavor.rs`), because they have no launcher script.
+   To try a Windows build before anything is pushed, `build-windows-vm.sh` builds HEAD in the local `win11` VM
+   into `dist/windows-test/` (`Z:\windows-test` in the VM; once before: `--setup`). Releases still use the
+   GitHub builds. The VM keeps its build folder, and the tools sit above the `clean-base` snapshot, so resetting
+   the VM removes them.
 7. Optionally, take screenshots: `screenshots.sh`.
    To test the macOS ZIPs before publishing, run `.github/workflows/fotofieber-mactest.yml` on that build:
    `gh workflow run fotofieber-mactest.yml -R FotoFieber/lightcraft-filmscan --ref filmscan -f build_run=<run id>`
