@@ -15,7 +15,8 @@ One entry per release, check or study, newest first. The procedure is in [publis
   unlisted. The script was not run again after the list changed; only tooling and the version changed since.
 - New: `build-windows-vm.sh` (local Windows build). The user tried that build and found it good.
 - `.deb` SHA256 `e252c6c0f98ace2ce7edf4aa274335d0e906f60707773b10337c5b06718321bc`, built from `339bd974f`.
-- Open: push, GitHub build for Windows and macOS, macOS test, notes, user's OK, publish.
+- Published 2026-12-12 as `v0.22.0-filmscan.16` from `ab4fd6928`, with .deb, macOS (universal and CLI) and Windows. GitHub
+  build run 48933240485 and macOS test run 48939353554 green. The attached ZIPs and the macOS app were not tried by hand.
 
 ## 2026-12-11: release preparation 0.22.0+filmscan.15 (upstream main of 2026-12-11, import review remembers where copies go)
 
