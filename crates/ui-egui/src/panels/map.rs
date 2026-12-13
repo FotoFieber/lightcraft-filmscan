@@ -294,8 +294,18 @@ pub fn state(app: &LightcraftApp) -> Value {
 pub fn command(app: &mut LightcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let max_zoom = f64::from(app.session.map.effective_source().max_zoom());
     let r = match id {
+        // {selected?: bool}: only the selected photos' pins
         "map.fit" => {
-            fit(app);
+            let selected = match p.get("selected") {
+                None | Some(Value::Null) => false,
+                Some(Value::Bool(b)) => *b,
+                Some(_) => return Some(Err("map.fit: selected is true or false".into())),
+            };
+            if !selected {
+                fit(app);
+            } else if !fit_selected(app) {
+                return Some(Err("map.fit: no selected photo has a position on the map".into()));
+            }
             apply_view_area(app);
             Ok(state(app))
         }
@@ -465,15 +475,43 @@ fn set_view(app: &mut LightcraftApp, p: &Value, max_zoom: f64) -> Result<(), Str
 /// typical one before the map was shown). No photo with a position: the view stays.
 fn fit(app: &mut LightcraftApp) {
     refresh_points(app);
+    app.ui.map.fitted = true;
+    let bounds = Bounds::of(app.map_points.points.iter().map(|p| (p.pos.lat, p.pos.lon)));
+    if let Some(b) = bounds {
+        fit_to(app, &b);
+    }
+}
+
+/// Fit to Selected: the view that shows the pins of the selected photos; `false` (the view stays)
+/// when none of them has one.
+fn fit_selected(app: &mut LightcraftApp) -> bool {
+    refresh_points(app);
+    let selected = selected_ids(app);
+    let points = app.map_points.points.iter().filter(|p| selected.contains(&p.id));
+    let Some(b) = Bounds::of(points.map(|p| (p.pos.lat, p.pos.lon))) else { return false };
+    app.ui.map.fitted = true;
+    fit_to(app, &b);
+    true
+}
+
+/// Whether Fit to Selected has a pin to show.
+pub(crate) fn has_selected_pin(app: &LightcraftApp) -> bool {
+    let selected = selected_ids(app);
+    app.map_points.points.iter().any(|p| selected.contains(&p.id))
+}
+
+fn selected_ids(app: &LightcraftApp) -> HashSet<u64> {
+    app.session.selection.ids.iter().map(|p| p.0).collect()
+}
+
+fn fit_to(app: &mut LightcraftApp, b: &Bounds) {
     let max_zoom = f64::from(app.session.map.effective_source().max_zoom()).min(FIT_MAX_ZOOM);
     let size = app.ui.map.last_canvas.map_or((1000.0, 700.0), |r| (f64::from(r.width()), f64::from(r.height())));
-    app.ui.map.fitted = true;
-    let Some(b) = Bounds::of(app.map_points.points.iter().map(|p| (p.pos.lat, p.pos.lon))) else { return };
     // fit into the part of the map the filter bar and the toolbar leave free, then move the centre
     // so that part's middle shows the photos' middle
     let top = if app.ui.map.show_filter_bar { f64::from(FILTER_BAR_H) } else { 0.0 };
     let free = (size.1 - top - f64::from(TOOLBAR_H)).max(1.0);
-    let v = fit_bounds(&b, size.0, free, 48.0, max_zoom);
+    let v = fit_bounds(b, size.0, free, 48.0, max_zoom);
     let target = top + free / 2.0;
     let full = Viewport::new(v.center, v.zoom, size.0, size.1);
     let center = full.to_lat_lon(Point::new(size.0 / 2.0, size.1 - target));

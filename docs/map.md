@@ -21,7 +21,8 @@ valid GPS position as pins. A position that is out of range or not a number coun
   Hovering a pin shows its (first) photo's thumbnail, with the cluster's count.
 - **Moving around.** Drag the map to pan, scroll to zoom around the pointer, double-click the empty map to
   zoom in. The bottom toolbar has the Map Style list, Fit to Photos, − / the zoom slider / +, and Lock
-  Markers. The first time the map is shown in a session it fits the photos with a position; after that it
+  Markers. Window ▸ Map ▸ Fit to Selected Photos (`map.fit {selected: true}`) shows only the selected photos' pins;
+  it is greyed while no selected photo has a position. The first time the map is shown in a session it fits the photos with a position; after that it
   stays where you left it.
 - **Photos without a position.** "N photos without GPS" at the bottom left counts the photos of the list
   that have none. Drag them onto the map from the filmstrip (below), type a position in the Info panel, or use
@@ -239,7 +240,7 @@ shows, as on hover; the other Map keys keep working. Screen readers hear each pi
 **Hide Pins** (`H`, the bottom toolbar, `map.showPins {on?}`) hides the photo pins: hidden, they can't be clicked,
 hovered or dragged. Saved locations and the track log stay. The choice is saved with the window state (`ui.json`).
 
-**Window ▸ Map** gathers the map's commands, greyed outside the Map view: Fit to Photos, Zoom In / Out on Map, Map
+**Window ▸ Map** gathers the map's commands, greyed outside the Map view: Fit to Photos, Fit to Selected Photos, Zoom In / Out on Map, Map
 Pins, Lock Markers, Location Filter Bar, Location Filter ▸ (Visible On Map, Tagged, Untagged, None), Saved
 Locations ▸ (New Location…, Saved Locations List), Tracklog ▸ (Load Tracklog…, Auto-Tag Photos from Map Tracklog,
 Set Time Zone Offset…, Fit Map to Tracklog, Clear Tracklog) and Map Tiles…. Window ▸ Map keeps the panel toggles

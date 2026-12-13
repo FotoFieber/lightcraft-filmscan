@@ -485,6 +485,7 @@ fn map_menu(app: &LightcraftApp) -> Vec<MenuNode> {
     let track = app.session.map.track.is_some();
     vec![
         entry("map.fit", "Fit to Photos", Some("Cmd+0"), in_map),
+        item("map.fit", json!({"selected": true}), "Fit to Selected Photos", None, in_map && crate::panels::map::has_selected_pin(app), None),
         entry("map.zoomIn", "Zoom In on Map", Some("="), in_map),
         entry("map.zoomOut", "Zoom Out on Map", Some("-"), in_map),
         MenuNode::Separator,

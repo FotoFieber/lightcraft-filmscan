@@ -324,6 +324,32 @@ fn view_commands_fit_set_and_zoom_and_refuse_hostile_values() {
 }
 
 #[test]
+fn fit_to_selected_shows_only_the_selected_photos() {
+    let (mut h, ids) = demo();
+    let all = state(&mut h)["zoom"].as_f64().unwrap();
+    // two photos in Paris
+    h.app.run("library.select", json!({"ids": ids[..2]})).unwrap();
+    frames(&mut h, 3);
+    h.app.run("map.fit", json!({"selected": true})).unwrap();
+    frames(&mut h, 3);
+    let s = state(&mut h);
+    assert!(s["zoom"].as_f64().unwrap() > all + 3.0, "{s}");
+    let shown: Vec<u64> = pins(&s).iter().flat_map(ids_of).collect();
+    assert!(ids[..2].iter().all(|i| shown.contains(i)) && !shown.contains(&ids[5]), "{s}");
+    // without a selected position it is refused and the view stays
+    view(&mut h, 0.0, 100.0, 9.0);
+    h.app.run("map.fit", json!({"selected": true})).unwrap();
+    assert_eq!(state(&mut h)["zoom"], s["zoom"]);
+    assert!(h.app.run("map.fit", json!({"selected": "yes"})).is_err());
+    let without_gps = ids_all(&mut h)[6];
+    h.app.run("library.select", json!({"ids": [without_gps]})).unwrap();
+    frames(&mut h, 3);
+    view(&mut h, 0.0, 100.0, 9.0);
+    assert!(h.app.run("map.fit", json!({"selected": true})).is_err());
+    assert_eq!(state(&mut h)["zoom"].as_f64(), Some(9.0));
+}
+
+#[test]
 fn the_first_showing_fits_the_photos_and_counts_those_without_gps() {
     let (mut h, ids) = demo();
     let s = state(&mut h);
