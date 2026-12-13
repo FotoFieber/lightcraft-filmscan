@@ -2,6 +2,16 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-13: published 0.22.0+filmscan.17 (upstream main of 2026-12-13)
+
+- `v0.22.0-filmscan.17` from `ba369939`; upstream `main` up to `f9f88922`. Catalog format 16 -> 17.
+- New of our own: the import review remembers Copy as DNG; Window > Map > Fit to Selected Photos.
+- `test.sh` at `987f5c2f`: passed apart from 14 known failures, 18 tests skipped (mostly SAM 3).
+  `filmstrip_stack_badge...` passed this time; kept in the list, it is flaky.
+- Tried by the maintainer: the local Linux build and a locally built Windows ZIP. The attached macOS and Windows ZIPs
+  were not tried by hand, and the macOS test workflow was not run.
+- Screenshots are those of 2026-12-04.
+
 ## 2026-12-12: release preparation 0.22.0+filmscan.16 (upstream main of 2026-12-12)
 
 - Upstream: no new release (v0.22.0 newest). `main` merged (`02b4d1c99`, 194 commits after filmscan.15): Channel Mixer,
