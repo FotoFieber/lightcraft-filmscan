@@ -25,6 +25,19 @@ if pgrep -x cargo >/dev/null; then
   exit 1
 fi
 
+# target/debug may be a link to a build drive; without the drive cargo's error is obscure.
+if [ -L target/debug ] && [ ! -d target/debug ]; then
+  echo "test.sh: target/debug points to $(readlink target/debug), which is missing; is the build drive mounted?" >&2
+  exit 1
+fi
+# Incremental state grew to hundreds of GB and does not help a full run after a merge.
+export CARGO_INCREMENTAL=0
+# Old dependency builds still pile up.
+debug_gb=$(du -sBG target/debug/ 2>/dev/null | cut -dG -f1 || true)
+if [ "${debug_gb:-0}" -gt 1000 ]; then
+  echo "test.sh: target/debug holds ${debug_gb} GB; consider emptying it" >&2
+fi
+
 # UI number-field tests expect a dot as the decimal separator.
 export LC_ALL=C
 fonts="$root/target/fotofieber/craft-fonts"
