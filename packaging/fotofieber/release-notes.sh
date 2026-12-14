@@ -41,6 +41,10 @@ PRS=(
   "Convert Negative 4/4:|3987"
   "Convert Negative 2/4–4/4:|3985 3986 3987"
   "LR-IMP: the import review remembers where copies go|4034"
+  "keep narrow measured ranges representable|5624"
+  "take exact levels for unresolvable ranges|5624"
+  "raise the exact path cutoff|5624"
+  "share the levelled positive with the neutral pick|5624"
 )
 
 commits() { git -C "$ROOT" log --reverse --no-merges --format='%H%x09%ae%x09%s' "$BASE..$REF" ${not_up[@]+"${not_up[@]}"}; }
@@ -199,7 +203,7 @@ LightCraft: menu entry **LightCraft Film Scan**, commands \`lightcraft-filmscan\
 settings (\`~/.config/lightcraft-filmscan\`) and its own library (\`~/Pictures/LightCraft Film Scan Library\`), so the
 official LightCraft never opens photos with film settings it doesn't know. \`LIGHTCRAFT_CONFIG_DIR\` and
 \`LIGHTCRAFT_LIBRARY\` choose other folders.
-**Don't open the library of an official LightCraft with this build.** This build's catalog format is newer: it may upgrade that library, and the official LightCraft may then refuse to open it. Work on a copy if you must, and keep a backup.
+**Don't open the library of an official LightCraft with this build.** It is a test build: it may upgrade that library, and the official LightCraft doesn't know all of its film settings. Work on a copy if you must, and keep a backup.
 Built on Ubuntu 22.04 with Rust and the craft-fonts CJK faces, like the official packages.
 
 **HEIC/HEIF:** every package of this release (Linux, Windows and macOS) is built with support for opening HEIC/HEIF
@@ -216,14 +220,23 @@ All changes: [$UPSTREAM $BASE...$FORK $TAG](https://github.com/$UPSTREAM/compare
 
 - **Convert Negative 1/4** — \`lightcraft-film\`, the negative conversion maths
   ([#2490](https://github.com/$UPSTREAM/pull/2490), by [@smyrgeorge](https://github.com/smyrgeorge)), ported from
-  his [Film Lab](https://github.com/smyrgeorge/film-lab) (MIT). Part of $BASE, but without a menu or panel.
+  his [Film Lab](https://github.com/smyrgeorge/film-lab) (MIT).
+- **Convert Negative 2/4** — the settings and the pipeline stage
+  ([#5617](https://github.com/$UPSTREAM/pull/5617), by [@manueldeprada](https://github.com/manueldeprada) with
+  [@smyrgeorge](https://github.com/smyrgeorge)'s commits, replacing [#3985](https://github.com/$UPSTREAM/pull/3985)).
 
-$up_block### 2. From open upstream pull requests, by Yorgos S. ([@smyrgeorge](https://github.com/smyrgeorge))
+Both are part of $BASE, without commands, a menu or a panel.
 
-Parts 2–4 of the series, not yet merged upstream: the settings and pipeline stage, the engine commands, and the
-Photo menu entry with its panel. Since the review round of 2026-11-12 they include review fixes by Manuel de Prada
-Corral ([@manueldeprada](https://github.com/manueldeprada)) after the review by
-[@eliets2](https://github.com/eliets2).
+$up_block### 2. From open upstream pull requests
+
+Parts 3 and 4 of the series by Yorgos S. ([@smyrgeorge](https://github.com/smyrgeorge)), the engine commands and the
+Photo menu entry with its panel, with review fixes by Manuel de Prada Corral
+([@manueldeprada](https://github.com/manueldeprada)) after the review by [@eliets2](https://github.com/eliets2). Part 3
+continues upstream as [#5661](https://github.com/$UPSTREAM/pull/5661); its fixes for Auto Sync white balance and Auto
+Settings are in our own changes below. The list still shows our earlier copy of part 2, now merged upstream. Also
+[#5624](https://github.com/$UPSTREAM/pull/5624) by [@manueldeprada](https://github.com/manueldeprada) (a narrow measured
+range no longer converts to black) and [#4034](https://github.com/$UPSTREAM/pull/4034) (the import review remembers
+where copies go).
 
 $from_prs
 ${video_block}### 3. Our own changes ($n_ours commits)
@@ -243,7 +256,7 @@ $ours_build
 ### 4. Ideas taken from other work (reimplemented, no code copied)
 
 - [#3623](https://github.com/$UPSTREAM/pull/3623) "LR-EDIT-NEGATIVE" by [@mcalapurge](https://github.com/mcalapurge)
-  (open upstream):
+  (closed upstream in favour of the series):
   - its **Roll sync** idea (pool the measurement of several frames, and treat a frame whose film base differs by
     more than 15 % as scanned apart) → our **As One Roll** option of Zap!… ($(short 'as one roll'));
   - measuring the **film base on the rebate or holder anywhere around an uncropped camera scan** → how Zap!
