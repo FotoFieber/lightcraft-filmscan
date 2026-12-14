@@ -12,7 +12,7 @@ pub mod segmask;
 pub mod settings;
 
 pub use controls::{CONTROLS, ControlSpec, Section, Track};
-pub use presets::{Preset, SettingsGroup, apply_partial, extract_groups};
+pub use presets::{Preset, SettingsGroup, apply_partial, extract_groups, preset_settings};
 pub use segmask::{SegMask, with_grid_interner};
 pub use settings::*;
 
@@ -54,17 +54,6 @@ impl DevelopSettings {
             enhance.entry("denoise_on").or_insert(Value::Null);
             enhance.entry("denoise_model").or_insert(Value::Null);
         }
-        // (Convert Negative is omitted while it is off at its defaults, and its picks and
-        // measurement while unset: state them, so a copy from a photo that isn't a negative switches
-        // the conversion off, and one without picks clears the photo's own)
-        if let (Some(o), Ok(mut n)) = (v.as_object_mut(), serde_json::to_value(&self.negative)) {
-            if let Some(n) = n.as_object_mut() {
-                for k in ["base", "gray", "measured"] {
-                    n.entry(k).or_insert(Value::Null);
-                }
-            }
-            o.insert("negative".into(), n);
-        }
         // AI Defringe's Amount and switch are left out at their defaults too: a paste from a photo without it must
         // switch it off
         if let Some(optics) = v.get_mut("optics").and_then(Value::as_object_mut) {
@@ -85,6 +74,17 @@ impl DevelopSettings {
         }
         if let (Some(o), Ok(m)) = (v.as_object_mut(), serde_json::to_value(self.channel_mixer)) {
             o.entry("channel_mixer").or_insert(m);
+        }
+        // (Convert Negative is omitted while it is off at its defaults, and its picks and
+        // measurement while unset: state them, so a copy from a photo that isn't a negative switches
+        // the conversion off, and one without picks clears the photo's own)
+        if let (Some(o), Ok(mut n)) = (v.as_object_mut(), serde_json::to_value(&self.negative)) {
+            if let Some(n) = n.as_object_mut() {
+                for k in ["base", "gray", "measured"] {
+                    n.entry(k).or_insert(Value::Null);
+                }
+            }
+            o.insert("negative".into(), n);
         }
         v
     }
@@ -112,6 +112,12 @@ impl DevelopSettings {
             && let Some(enhance) = v.get_mut("enhance").and_then(Value::as_object_mut)
         {
             enhance.insert("denoise_model".into(), model.clone());
+        }
+        // A measurement is one scan's, never a mix of two: a partial one replaces the photo's whole.
+        if let Some(m) = partial.get("negative").and_then(|n| n.get("measured"))
+            && let Some(negative) = v.get_mut("negative").and_then(Value::as_object_mut)
+        {
+            negative.insert("measured".into(), m.clone());
         }
         let mut out = DevelopSettings::from_json(&v)?;
         if let Some(wb) = partial.get("wb").and_then(Value::as_object)

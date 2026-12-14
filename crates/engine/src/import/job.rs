@@ -737,6 +737,7 @@ impl Session {
             cache: None,
             stages: None,
             view_cache: None,
+            original_keys: Default::default(),
             display: None,
             on_screen: false,
             slide: None,

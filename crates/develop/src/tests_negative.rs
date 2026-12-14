@@ -1,9 +1,9 @@
 //! Convert Negative settings: omitted while default, read leniently, kept in range, and copied
-//! without what belongs to one scan.
+//! with what belongs to one scan (its measurement too).
 
 use serde_json::json;
 
-use crate::presets::{SettingsGroup, extract_groups};
+use crate::presets::{Preset, SettingsGroup, extract_groups};
 use crate::*;
 
 fn on() -> DevelopSettings {
@@ -120,4 +120,30 @@ fn a_copy_states_the_conversion_even_when_it_is_off_or_has_no_picks() {
     assert_eq!(pasted.measured, plain.negative.measured);
     // stored JSON stays compact
     assert!(DevelopSettings::default().to_json().get("negative").is_none());
+}
+
+#[test]
+fn a_preset_from_a_photo_that_is_not_a_negative_leaves_a_conversion_alone() {
+    let mut plain = DevelopSettings::default();
+    plain.light.exposure = 1.0;
+    let groups = SettingsGroup::default_copy();
+    let out = Preset::from_settings("p", "P", "User", &plain, &groups).apply(&on(), 1.0);
+    assert_eq!(out.negative, on().negative);
+    assert_eq!(out.light.exposure, 1.0);
+    // one made from a negative carries its conversion
+    let out = Preset::from_settings("q", "Q", "User", &on(), &groups).apply(&DevelopSettings::default(), 1.0);
+    assert_eq!(out.negative, on().negative);
+}
+
+#[test]
+fn a_partial_measurement_replaces_the_photos_whole() {
+    let s = on();
+    let merged = |m: serde_json::Value| s.merged(&json!({"negative": {"measured": m}})).unwrap().negative.measured;
+    // a measurement that leaves a level out is none, not the photo's old levels or zeros
+    assert_eq!(merged(json!({"base": [0.6, 0.5, 0.4]})), None);
+    assert_eq!(merged(json!({})), None);
+    // a missing balance is none, and the rest replaces the photo's measurement whole
+    let m = merged(json!({"base": [0.6, 0.5, 0.4], "black": [0.5, 0.4, 0.3], "white": [0.0, 0.1, 0.2]})).unwrap();
+    assert_eq!((m.base, m.black, m.white, m.balance), ([0.6, 0.5, 0.4], [0.5, 0.4, 0.3], [0.0, 0.1, 0.2], [1.0; 3]));
+    assert_eq!(merged(json!(null)), None);
 }

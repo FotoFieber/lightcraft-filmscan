@@ -132,12 +132,14 @@ pub enum Process {
     /// blue curves per channel, before the colour stage (`lightcraft_pipeline::curve_stage`,
     /// `docs/curve-stage.md`).
     V18,
+    /// V18 with signed shadow samples retained through RAW joint colour noise reduction.
+    V19,
 }
 
 impl Process {
     /// Every process, oldest first (`ProcessVersion(9)` names none and renders as V8; 11 and 12 name none and
     /// render as V10).
-    pub const ALL: [Process; 15] = [
+    pub const ALL: [Process; 16] = [
         Process::V1,
         Process::V2,
         Process::V3,
@@ -153,8 +155,9 @@ impl Process {
         Process::V16,
         Process::V17,
         Process::V18,
+        Process::V19,
     ];
-    pub const LATEST: Process = Process::V18;
+    pub const LATEST: Process = Process::V19;
 
     pub const fn version(self) -> ProcessVersion {
         match self {
@@ -173,6 +176,7 @@ impl Process {
             Process::V16 => ProcessVersion(16),
             Process::V17 => ProcessVersion(17),
             Process::V18 => ProcessVersion(18),
+            Process::V19 => ProcessVersion(19),
         }
     }
 }
@@ -187,7 +191,8 @@ pub struct DevelopSettings {
     /// value that isn't a process number.
     #[serde(default = "ProcessVersion::legacy", skip_serializing_if = "ProcessVersion::is_legacy")]
     pub process: ProcessVersion,
-    /// Convert Negative: a scanned film negative rendered as a positive, before every other stage.
+    /// Convert Negative: a scanned film negative rendered as a positive, first in the scene-linear
+    /// stage (after the geometry stage).
     /// Not written while it is the default, so settings of ordinary photos keep their JSON and
     /// `hash64` (and every cached preview stays valid).
     #[serde(skip_serializing_if = "Negative::is_default")]
@@ -317,9 +322,9 @@ pub struct Negative {
     /// Advanced: a scan colour that should come out grey (linear sRGB, 0..1).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gray: Option<[f64; 3]>,
-    /// The whole-scan measurement; `None` converts from the film base alone (the picked one, else
-    /// the preset's typical mask colour).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// The whole-scan measurement; `None` converts from the film base alone (the picked one in
+    /// Advanced, else the preset's typical mask colour).
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "complete_measurement")]
     pub measured: Option<NegativeMeasurement>,
     /// The crop Zap! set last: a crop that differs from it (and from the full frame) is the user's
     /// own, which a later Zap! keeps.
@@ -330,6 +335,21 @@ pub struct Negative {
     /// base or zapping the photo alone measures it on its own again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roll: Option<u32>,
+}
+
+/// A measurement that states all of `base`, `black` and `white` (the balance defaults to none);
+/// one that leaves a level out is no measurement, as a missing level would read as an extreme
+/// point nobody measured.
+fn complete_measurement<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<NegativeMeasurement>, D::Error> {
+    #[derive(Deserialize)]
+    struct Stated {
+        base: Option<[f64; 3]>,
+        black: Option<[f64; 3]>,
+        white: Option<[f64; 3]>,
+        balance: Option<[f64; 3]>,
+    }
+    let stated = Option::<Stated>::deserialize(d)?;
+    Ok(stated.and_then(|m| Some(NegativeMeasurement { base: m.base?, black: m.black?, white: m.white?, balance: m.balance.unwrap_or([1.0; 3]) })))
 }
 
 impl Default for Negative {

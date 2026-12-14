@@ -140,6 +140,28 @@ fn prepared(n: &Negative) -> Prepared {
     p
 }
 
+/// The conversion of `s` one pixel at a time, for stages that read only some of the source's
+/// pixels.
+pub struct Pixels {
+    prepared: Prepared,
+    into: [[f32; 3]; 3],
+    back: [[f32; 3]; 3],
+}
+
+impl Pixels {
+    /// `None` when the settings convert no negative.
+    pub fn of(s: &DevelopSettings) -> Option<Pixels> {
+        enabled(s).then(|| Pixels { prepared: prepared(&s.negative), into: to_srgb().to_f32(), back: to_rec2020().to_f32() })
+    }
+
+    /// `px` (linear Rec.2020, a plain scan) as a positive.
+    pub fn convert(&self, px: [f32; 3]) -> [f32; 3] {
+        let mul = |m: &[[f32; 3]; 3], v: [f32; 3]| m.map(|r| r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+        let scan = mul(&self.into, px).map(unit);
+        mul(&self.back, self.prepared.0.convert_with(&self.prepared.1, scan))
+    }
+}
+
 /// Converts `img` (linear Rec.2020, a plain scan) in place when the settings convert a negative.
 pub fn apply(img: &mut Rgb32f, s: &DevelopSettings) {
     apply_in(img, s, None);
@@ -153,10 +175,7 @@ pub fn apply_in(img: &mut Rgb32f, s: &DevelopSettings, frame: Option<&Frame>) {
         return;
     }
     crate::timed("negative", || {
-        let p = prepared(&s.negative);
-        let (c, tables) = (&p.0, &p.1);
-        let (into, back) = (to_srgb().to_f32(), to_rec2020().to_f32());
-        let mul = |m: &[[f32; 3]; 3], v: [f32; 3]| m.map(|r| r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+        let Some(pixels) = Pixels::of(s) else { return };
         let (w, h) = (img.width, img.height);
         let cover = frame.and_then(|f| f.warp.as_ref().map(|wp| (wp, f.out_to_oriented(w, h))));
         par_rows(&mut img.data, w, |y, row| {
@@ -164,8 +183,7 @@ pub fn apply_in(img: &mut Rgb32f, s: &DevelopSettings, frame: Option<&Frame>) {
                 if cover.as_ref().is_some_and(|(wp, o2t)| !wp.covers(o2t, x, y)) {
                     continue;
                 }
-                let scan = mul(&into, *px).map(unit);
-                *px = mul(&back, c.convert_with(tables, scan));
+                *px = pixels.convert(*px);
             }
         });
     });
@@ -174,14 +192,8 @@ pub fn apply_in(img: &mut Rgb32f, s: &DevelopSettings, frame: Option<&Frame>) {
 /// The conversion of one source pixel (linear Rec.2020) to the positive the pipeline sees, for a
 /// few samples (a picker): the identity while the settings convert no negative.
 pub fn pixel_converter(s: &DevelopSettings) -> impl Fn([f32; 3]) -> [f32; 3] + use<> {
-    let on = enabled(s).then(|| prepared(&s.negative));
-    let (into, back) = (to_srgb().to_f32(), to_rec2020().to_f32());
-    move |px| {
-        let Some(p) = &on else { return px };
-        let (c, tables) = (&p.0, &p.1);
-        let mul = |m: &[[f32; 3]; 3], v: [f32; 3]| m.map(|r| r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
-        mul(&back, c.convert_with(tables, mul(&into, px).map(unit)))
-    }
+    let pixels = Pixels::of(s);
+    move |px| pixels.as_ref().map_or(px, |p| p.convert(px))
 }
 
 /// `src` as the rest of the pipeline sees it: converted to a positive when the settings convert a
@@ -311,6 +323,16 @@ fn scan_samples(src: &Rgb32f, o: &lightcraft_film::MeasureOptions, scale: Option
 fn measured(m: &lightcraft_film::Measurement) -> NegativeMeasurement {
     let d = |v: [f32; 3]| v.map(f64::from);
     NegativeMeasurement { base: d(m.base), black: d(m.black), white: d(m.white), balance: d(m.balance) }
+}
+
+/// A scan pixel (linear Rec.2020) whose channels sit at `u` between the default conversion's
+/// black (0, the film base) and white (1), for tests of the stages that read the converted photo.
+#[cfg(test)]
+pub(crate) fn scan_of(u: [f32; 3]) -> [f32; 3] {
+    let preset = preset_of(&Negative::default());
+    let (base, gamma) = (preset.base_linear(), preset.scan_gamma());
+    let srgb = [0, 1, 2].map(|ch| base[ch] * (-u[ch] * lightcraft_film::RANGE_STOPS * gamma[ch]).exp2());
+    to_rec2020().to_f32().map(|r| r[0] * srgb[0] + r[1] * srgb[1] + r[2] * srgb[2])
 }
 
 #[cfg(test)]
