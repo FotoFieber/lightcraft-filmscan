@@ -2,6 +2,23 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-14: local build 0.23.0+filmscan (upstream v0.23.0 and main of 2026-12-14), not published
+
+- Upstream: v0.23.0 (2026-12-13). `main` merged up to `aa58e078` (`d20f77f85`). Catalog format 17 on both sides.
+- The series: 2/4 is merged as #5617 (@manueldeprada, commits by @smyrgeorge; replaces #3985), without commands or a menu.
+  3/4 is open as #5661 (`8ff2bbfe`, replaces #3986); 4/4 is still #3987 (`a9d3c229`) and is to be stacked on #5661.
+  #3623 was closed; @mcalapurge offers its film-base detection as a small PR (branch `film-base-detection`, overlaps Zap!).
+- Taken in ahead of upstream: open PR #5624 (`ef1920a2`, a narrow measured range no longer converts to black), and from
+  #5661 the positive for Auto Sync white balance and Auto Settings (`bdfcef070`, our own two changes and tests).
+- Conflicts: `negative.rs` (their `Pixels` on top of our kept conversions, our balance rule for a picked gray point and
+  measurement functions), `settings.rs`, `lib.rs`, tests. Git also added several things twice without a conflict (the
+  Negative section, a JSON block, two tests); removed. New upstream tests needed our `duration` field.
+- `test.sh` on `bdfcef070`: the known failures plus two corpus tests in `camera_preview`, which fail the same way on a
+  clean `origin/main` and are now listed. 18 tests skipped their checks. All other steps passed.
+- Six London scans converted with filmscan.17 and opened in this build: at most 1 level of difference. Converted anew
+  they differ by up to 40 levels; the measurement is the same, the process version is 19 instead of 18.
+- Local build installed as `lightcraft-cn` (previous: `.filmscan17.bak`); awaiting the maintainer's test. Not pushed.
+
 ## 2026-12-13: published 0.22.0+filmscan.17 (upstream main of 2026-12-13)
 
 - `v0.22.0-filmscan.17` from `ba369939`; upstream `main` up to `f9f88922`. Catalog format 16 -> 17.
