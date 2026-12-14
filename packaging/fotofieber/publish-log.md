@@ -2,6 +2,18 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-14: published 0.23.0+filmscan (upstream v0.23.0 and main of 2026-12-14)
+
+- `v0.23.0-filmscan` at `7420b972`; all packages built from `6f99cf6c` (the later commit only changes the release
+  notes script). Upstream `main` up to `aa58e078`. Catalog format 17, unchanged.
+- Contents as in the local build below.
+- Tried by the maintainer: the local Linux build and a locally built Windows ZIP. The attached ZIPs were not tried by
+  hand.
+- macOS test workflow (run 49223503372, macos-15 on Apple silicon): Rust tests, app and command-line checks and the
+  comparison with Linux passed; Gatekeeper rejects the unsigned app, as expected.
+- Screenshots are those of 2026-12-04.
+- Upstream had 6 commits after `aa58e078` when the builds started (among them #3671 and #5660); not included.
+
 ## 2026-12-14: local build 0.23.0+filmscan (upstream v0.23.0 and main of 2026-12-14), not published
 
 - Upstream: v0.23.0 (2026-12-13). `main` merged up to `aa58e078` (`d20f77f85`). Catalog format 17 on both sides.
