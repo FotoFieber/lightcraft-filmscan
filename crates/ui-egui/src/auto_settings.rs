@@ -60,7 +60,9 @@ impl Prepared {
                 }
             };
             let info = source.info_or(input.info);
-            let auto = lightcraft_pipeline::auto::auto_tone(&source.image, &info, &input.settings);
+            // (a converted negative is measured as the positive it shows)
+            let positive = lightcraft_pipeline::negative::positive(&source.image, &input.settings);
+            let auto = lightcraft_pipeline::auto::auto_tone(&positive, &info, &input.settings);
             let mut develop = (*input.settings).clone();
             develop.light.exposure = auto.exposure;
             develop.light.contrast = auto.contrast;
@@ -147,6 +149,22 @@ mod tests {
         for id in ids {
             assert_eq!(app.session.develop_of(id).unwrap().color.vibrance, 30.0);
         }
+    }
+    /// The app's Auto, which decodes off the UI thread, reads the positive as the engine's does.
+    #[test]
+    fn auto_settings_read_a_converted_negatives_positive() {
+        let negative = || {
+            let mut app = app();
+            app.session.execute("develop.negative", &json!({})).unwrap();
+            app
+        };
+        let mut engine = negative();
+        engine.session.execute("develop.auto", &json!({})).unwrap();
+        let mut ui = negative();
+        ui.run("develop.auto", json!({})).unwrap();
+        assert!(crate::tasks::wait_for(&mut ui, &egui::Context::default(), LABEL, std::time::Duration::from_secs(60)));
+        let light = |a: &LightcraftApp| format!("{:?}", a.session.develop_of(a.session.active().unwrap()).unwrap().light);
+        assert_eq!(light(&ui), light(&engine));
     }
     #[test]
     fn selection_auto_does_not_overwrite_newer_edits_or_another_library() {
