@@ -258,3 +258,106 @@ fn the_unzap_menu_entry_takes_the_conversion_back() {
     h.settle(SETTLE);
     assert!(!negative(&h).enabled && negative(&h).measured.is_none());
 }
+
+/// Advanced has a Measure menu (Simple does not), and the choice it offers is the one the engine stores.
+#[test]
+fn the_measure_menu_shows_how_the_measurement_balances_colour() {
+    let mut h = demo();
+    h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
+    h.settle(SETTLE);
+    assert!(!h.app.widgets.iter().any(|(w, _)| w == "combo:negative-balance"), "Simple has no Measure menu");
+    click(&mut h, "button:negativeMode-advanced");
+    h.settle(SETTLE);
+    assert!(h.app.widgets.iter().any(|(w, _)| w == "combo:negative-balance"), "Advanced has one");
+    let before = negative(&h);
+    assert!(before.measure_neutral);
+    h.app.run("develop.negative", json!({"balance": "scene"})).unwrap();
+    h.settle(SETTLE);
+    let n = negative(&h);
+    assert!(!n.measure_neutral, "{n:?}");
+    assert!(n.measured.is_some() && n.measured != before.measured, "the choice measured the scan again");
+}
+
+/// Full-screen preview draws no panels: the command leaves it, so the panel it opens is shown.
+#[test]
+fn the_command_leaves_full_screen_for_the_panel() {
+    let app = LightcraftApp::new(lightcraft_engine::Session::with_demo(), Services { png: None, ..Default::default() });
+    let mut h = Headless::new(app, [1400.0, 900.0], 1.0);
+    h.app.ui.fullscreen = true;
+    let r = h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(!h.app.ui.fullscreen);
+    assert_eq!(h.app.ui.right, RightPanel::Negative);
+}
+
+/// An armed selector does not follow the selection to a photo whose panel has no row for it: a
+/// click there would turn its conversion on.
+#[test]
+fn an_armed_selector_is_put_away_on_a_photo_without_its_row() {
+    let mut h = demo();
+    let ids = h.app.session.visible_cloned();
+    let (first, second) = (ids[0], ids[1]);
+    h.request("engine.execute", json!({"command": "library.select", "params": {"ids": [first.0]}}), T);
+    h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
+    h.settle(SETTLE);
+    click(&mut h, "button:negativeMode-advanced");
+    click(&mut h, "icon:negBase");
+    assert_eq!(h.app.ui.tool, "negBase");
+    h.request("engine.execute", json!({"command": "library.select", "params": {"ids": [second.0]}}), T);
+    h.settle(SETTLE);
+    assert_eq!(h.app.ui.right, RightPanel::Negative);
+    assert_eq!(h.app.ui.tool, "", "the other photo has no conversion");
+    let at = h.app.image_rect.expect("the photo is on screen").center();
+    h.request("ui.click", json!({"x": at.x, "y": at.y}), T);
+    h.settle(SETTLE);
+    let id = h.app.session.active().unwrap();
+    assert_eq!(id, second);
+    assert!(!negative(&h).enabled, "a click there does not pick");
+}
+
+/// Photo ▸ Convert Negative pressed (a custom shortcut) in the middle of a targeted-adjustment drag
+/// finishes the drag: the conversion's edits are their own undo steps, not part of the drag's.
+#[test]
+fn the_menu_entry_mid_drag_finishes_the_targeted_adjustment() {
+    let mut h = demo();
+    h.settle(SETTLE);
+    h.app.run("develop.beginInteraction", json!({"label": "Targeted Adjustment"})).unwrap();
+    assert!(h.app.session.interaction.is_some());
+    h.app.ui.tool = "tat:hue".into();
+    h.app.gesture = Some(crate::panels::detail::Gesture::Targeted { at: lightcraft_geom::Point::new(0.5, 0.5), acc: 0.0 });
+    let r = h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
+    assert_eq!(r["ok"], true, "{r}");
+    h.settle(SETTLE);
+    assert!(h.app.gesture.is_none() && h.app.session.interaction.is_none(), "the drag is finished");
+    h.app.run("develop.negative", json!({"preset": "portra400"})).unwrap();
+    h.app.run("edit.undo", json!({})).unwrap();
+    h.settle(SETTLE);
+    let n = negative(&h);
+    assert!(n.enabled && n.preset == "Standard", "one undo takes back the preset only: {n:?}");
+}
+
+/// Arming a selector in the middle of a targeted-adjustment drag finishes the drag: the pick is its
+/// own undo step. Arming with no drag edits nothing.
+#[test]
+fn arming_a_selector_mid_drag_finishes_the_targeted_adjustment() {
+    for tool in ["negBase", "negGray"] {
+        let mut h = demo();
+        h.settle(SETTLE);
+        h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
+        h.settle(SETTLE);
+        click(&mut h, "button:negativeMode-advanced");
+        let id = h.app.session.active().unwrap();
+        let before = h.app.session.develop_of(id);
+        h.request("ui.menu.invoke", json!({"command": format!("tool.{tool}")}), T);
+        h.settle(SETTLE);
+        assert_eq!(h.app.ui.tool, tool);
+        assert_eq!(h.app.session.develop_of(id), before, "arming edits nothing");
+        h.app.run("develop.beginInteraction", json!({"label": "Targeted Adjustment"})).unwrap();
+        assert!(h.app.session.interaction.is_some());
+        h.app.gesture = Some(crate::panels::detail::Gesture::Targeted { at: lightcraft_geom::Point::new(0.5, 0.5), acc: 0.0 });
+        let r = h.request("ui.menu.invoke", json!({"command": format!("tool.{tool}")}), T);
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(h.app.gesture.is_none() && h.app.session.interaction.is_none(), "the drag is finished by arming {tool}");
+        assert_eq!(h.app.ui.tool, tool);
+    }
+}

@@ -60,9 +60,11 @@ impl Prepared {
                 }
             };
             let info = source.info_or(input.info);
-            // (a converted negative is measured as the positive it shows)
-            let positive = lightcraft_pipeline::negative::positive(&source.image, &input.settings);
-            let auto = lightcraft_pipeline::auto::auto_tone(&positive, &info, &input.settings);
+            let auto = lightcraft_pipeline::auto::auto_tone(
+                &lightcraft_pipeline::negative::positive(&source.image, &input.settings),
+                &info,
+                &input.settings,
+            );
             let mut develop = (*input.settings).clone();
             develop.light.exposure = auto.exposure;
             develop.light.contrast = auto.contrast;

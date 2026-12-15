@@ -278,10 +278,12 @@ impl Default for DevelopSettings {
 /// `lightcraft-film` before every other develop stage, which then edit the positive as usual.
 ///
 /// What belongs to the scan (the film base, each channel's black and white point, the neutral
-/// balance) is measured once on the whole image when the conversion is switched on and kept in
-/// [`Negative::measured`], so every render of the photo converts with the same numbers. What
-/// belongs to the film is the [`Negative::preset`]; the sliders are the panel's. The Simple panel
-/// shows the preset and six sliders; with [`Negative::advanced`] the rest apply too.
+/// balance) is a whole-scan measurement kept in [`Negative::measured`], so every render of the
+/// photo converts with the same numbers. This crate only stores and applies it; the engine's
+/// `develop.negative` and `develop.negativePick` measure the scan and switch the conversion on.
+/// What belongs to the film is the
+/// [`Negative::preset`]; the sliders are the panel's. Without [`Negative::advanced`] the preset
+/// and the basic sliders apply; with it the rest apply too.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Negative {
@@ -335,6 +337,18 @@ pub struct Negative {
     /// base or zapping the photo alone measures it on its own again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roll: Option<u32>,
+    /// How the measurement balances colour: on (the default), it brings each channel's median to
+    /// the common one, which makes a grey scene average and over-corrects a scene dominated by one
+    /// colour; off, the black and white points are neutral and the scene keeps its own colour. It
+    /// is the choice the stored measurement was made with, so changing it measures again. The
+    /// measurement belongs to the scan and applies in Simple too, though only Advanced offers the
+    /// choice. Left out of the stored JSON while on.
+    #[serde(skip_serializing_if = "is_true")]
+    pub measure_neutral: bool,
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 /// A measurement that states all of `base`, `black` and `white` (the balance defaults to none);
@@ -379,6 +393,7 @@ impl Default for Negative {
             measured: None,
             zap_crop: None,
             roll: None,
+            measure_neutral: true,
         }
     }
 }

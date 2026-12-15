@@ -12,7 +12,7 @@ saved in a preset and undone, and previews and exports convert with the same num
    **Photo ▸ Film Scan ▸ Convert Without Cropping** instead. The conversion goes on and the **Film
    Scan** panel opens. Switching it on measures the scan once: the film base (the unexposed film,
    orange on colour negative film), each channel's black and white point, and a balance that makes the
-   scene average grey. The measurement looks inside the crop, 8 % in from each edge, so the film holder
+   scene average grey (unless **Measure** in Advanced is set to Scene Color). The measurement looks inside the crop, 8 % in from each edge, so the film holder
    and the sprocket holes stay out of it.
 2. **Simple** shows the film preset (Standard, Portra 160 / 400, Ektar 100, Gold 200, ColorPlus 200,
    UltraMax 400, Superia 400, C200, Pro 400H, CineStill 800, Monochrome) and six sliders: Exposure,
@@ -22,14 +22,24 @@ saved in a preset and undone, and previews and exports convert with the same num
      picked colour is the film base (black) over the measured one; the measured white point still
      applies. **Clear** goes back to the measurement.
    - **Gray Point**: the same selector for something in the scene that should come out grey.
+   - **Measure**: how the scan is measured, which sets how the measurement balances colour. **Neutral**
+     (the default) brings the three channels' medians together, so the scene averages grey. A scene
+     dominated by one colour (a field of green, a sunset) then comes out too neutral: **Scene Color**
+     keeps the scene's own colour and makes only the black and white points neutral. Changing it
+     measures the scan again. The choice is made in Advanced, but the measurement belongs to the scan
+     (like the crop and border it is measured inside), so it applies in Simple too. While a Gray Point
+     is active in Advanced, the measured balance does not affect the conversion (the gray point states
+     what is neutral), whichever Measure is chosen; clearing the Gray Point brings it back.
    - **Tone** (Lab, Linear and Cinematic profiles) and **Color** (Neutral, Lab Warm, Lab Cool, Print,
      Clean); "From Preset" uses the film preset's own. **White Balance** (As Shot, Warm, Cool, Tungsten
      Film) starts at As Shot: presets carry their warmth in Temp and Tint instead.
    - Highlights, Shadows, Whites, Blacks, Fade, Glow and **Dynamic Range** (stops of scene brightness
      between black and white; fewer render mid-tones brighter, as lab scans do).
-   Switching back to Simple ignores the advanced settings without forgetting them.
+   Switching back to Simple ignores the advanced settings without forgetting them. Measure is the
+   exception: the stored measurement, made with the chosen Measure, still applies in Simple.
 4. **Measure Again** after cropping to the frame (or when the first measurement took in the holder).
-   **Done** (or Return) goes back to the Edit panel. Everything else in the Edit panel then edits the
+   **Done** (or Return) goes back to the panel the Film Scan panel replaced when Photo ▸
+   Film Scan opened it (the Edit panel when none is known). Everything else in the Edit panel then edits the
    positive.
 
 **Photo ▸ Film Scan ▸ UnZap!** (or the panel's UnZap! button) takes Zap! back on the selection: the
@@ -62,7 +72,7 @@ switches the conversion off; copied without picks, it clears the photo's own.
 | `negative.fade`, `.glow` | −100 … 100 | 0 | Advanced |
 | `negative.range` (Dynamic Range) | 1 … 10 stops | 3 | Advanced |
 
-The Advanced sliders and choices apply only while the panel is in Advanced. Values from a file, a preset
+The Advanced sliders and choices apply only while the panel is in Advanced (the measurement, and so Measure's result, applies in both). Values from a file, a preset
 or a client are kept in these ranges.
 
 ## How it works
@@ -95,7 +105,7 @@ are their makers' trademarks and only say which stock a recipe takes after.
 | `dialog.negativeZap` | Photo ▸ Film Scan ▸ Zap!…: asks for the film, format, sprocket holes and edge (and, for several photos, each on its own or as one roll), then runs `develop.negativeZap` on the selection |
 | `photo.unzapNegative` | Photo ▸ Film Scan ▸ UnZap!, and the panel's UnZap! button: runs `develop.negativeUnzap` on the selection |
 | `develop.negativeUnzap` | `{ids?}`: takes back what Zap! did on each target photo. The conversion is switched off and cleared (its measurement, picks and roll too) and Zap!'s crop and straightening go back to the full frame; a crop changed since, and every other edit, stay. One undo step. Photos with nothing to take back are skipped; an error when none had. Returns `{changed, skipped}`. |
-| `develop.negative` | Switches the conversion on or off and sets its choices; see the parameters below. Returns the conversion, with `presetName` and, when it measured, the `border` used (%). |
+| `develop.negative` | Switches the conversion on or off and sets its choices; see the parameters below. Returns the conversion, with `presetName`, `balance` and, when it measured, the `border` used (%). |
 | `develop.negativePick` | `{x, y, target?}`: the film base (`target: "base"`, the default) or the gray point (`"gray"`) from the scan at a normalized point (outside 0 … 1: the nearest edge). Switches the conversion on and to Advanced, and measures it first if it has no measurement. |
 | `develop.set` | The sliders above, by id. |
 
@@ -110,11 +120,12 @@ nothing changes):
 | `tone` | string | unchanged | `lab_standard`, `lab_soft`, `lab_hard`, `lab_highlight_soft`, `lab_highlight_hard`, `lab_shadow_soft`, `lab_shadow_hard`, `linear`, `linear_deep`, `linear_flat`, `cinematic`, `cinematic_flat`, `cinematic_rich`; `""` = the preset's |
 | `look` | string | unchanged | `neutral`, `lab_warm`, `lab_cool`, `print`, `clean`; `""` = the preset's |
 | `wb` | string | unchanged | `as_is`, `warm`, `cool`, `tungsten_film`; `""` = As Shot |
-| `measure` | bool | `false` | Measure the scan again (also while off) |
-| `border` | number | 8 | % of each edge the measurement leaves out, 0 … 45 |
+| `balance` | string | unchanged (`neutral`) | `neutral`: the measurement brings the channel medians together, a grey scene average. `scene`: the scene keeps its own colour. A change measures the scan again in the same edit (also while off); Measure Again and switching on use the stored choice. The result states it as `balance` |
+| `measure` | bool | `false`, or `true` when `border` is stated | Measure the scan again (also while off). `false` together with `border` is an error |
+| `border` | number | 8 | % of each edge the measurement leaves out, 0 … 45. Stating it measures the scan again |
 | `clearBase`, `clearGray` | bool | `false` | Forget the picked film base or gray point |
 
-Switching on measures the scan when it has no measurement yet.
+Switching on measures the scan when it has no measurement yet; one that already has a measurement keeps it.
 
 ```sh
 lightcraft-cli run --import scan.tif develop.negative preset=portra400 app.export path=positive.jpg

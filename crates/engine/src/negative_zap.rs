@@ -262,7 +262,7 @@ fn measure_and_sample(
     roll: bool,
 ) -> Result<(NegativeMeasurement, Option<Box<RollSamples>>), String> {
     let px = framed(scan, d, g);
-    let measured = lightcraft_pipeline::negative::measure(&px, border)?;
+    let measured = lightcraft_pipeline::negative::measure(&px, border, d.negative.measure_neutral)?;
     let samples = if roll { Some(Box::new(RollSamples { samples: lightcraft_pipeline::negative::sample(&px, border, base)?, base })) } else { None };
     Ok((measured, samples))
 }
@@ -341,7 +341,7 @@ fn report(geometry: &CropGeometry, frame: Option<&Frame>, kept: bool) -> Value {
 /// `g`, straightened as the render shows it, `border` in from each edge. Measure Again and Zap!
 /// both measure here, so a turned crop reads the same pixels either way.
 pub fn measure_in(scan: &Rgb32f, d: &DevelopSettings, g: CropGeometry, border: f64) -> Result<NegativeMeasurement, String> {
-    lightcraft_pipeline::negative::measure(&framed(scan, d, g), border)
+    lightcraft_pipeline::negative::measure(&framed(scan, d, g), border, d.negative.measure_neutral)
 }
 
 /// The pixels of `scan` inside the crop `g` of a photo with settings `d`. A turned crop is not a
@@ -486,7 +486,7 @@ pub fn remeasure(scan: &Rgb32f, z: &mut Zapped, own: Rect) -> Result<(), String>
     }
     let g = z.settings.crop.geometry;
     let px = framed(scan, &z.settings, g);
-    let measured = lightcraft_pipeline::negative::measure(&px, 0.0)?;
+    let measured = lightcraft_pipeline::negative::measure(&px, 0.0, z.settings.negative.measure_neutral)?;
     if let Some(r) = z.samples.as_deref_mut() {
         r.samples = lightcraft_pipeline::negative::sample(&px, 0.0, r.base)?;
     }
@@ -568,7 +568,7 @@ pub fn pool(zapped: &mut [(PhotoId, Zapped)]) -> Result<Option<Roll>, String> {
     if roll.frames.len() < 2 || samples.count() == 0 {
         return Ok(None);
     }
-    let pooled = lightcraft_pipeline::negative::measure_samples(&samples)?;
+    let pooled = lightcraft_pipeline::negative::measure_samples(&samples, zapped.first().is_none_or(|(_, z)| z.settings.negative.measure_neutral))?;
     let frames = u32::try_from(roll.frames.len()).unwrap_or(u32::MAX);
     for (id, z) in zapped.iter_mut() {
         if !roll.frames.contains(id) {

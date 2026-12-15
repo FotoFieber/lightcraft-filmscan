@@ -87,13 +87,28 @@ pub fn params(n: &Negative) -> (Params, Analysis) {
     let analysis = match measured {
         Some((a, balance)) => {
             // (a picked gray point states what is neutral: the scene-average balance, which acts
-            // on the mid-tones after the white balance, would tint it again)
-            p.balance = if n.advanced && n.gray.is_some() { [1.0; 3] } else { balance };
+            // on the mid-tones after the white balance, would tint it again. One that can't be made
+            // gray, on the film base for one, is ignored by the converter, and the balance stays)
+            p.balance = if gray_used(n, &a, &p) { [1.0; 3] } else { balance };
             a
         }
         None => Analysis::from_base(picked.unwrap_or_else(|| preset.base_linear()), p.film_gamma),
     };
     (p, analysis)
+}
+
+/// Whether the converter uses the picked gray point of `n` (Advanced) to make that colour gray: it
+/// can't for a sample that levels to black in a channel.
+fn gray_used(n: &Negative, a: &Analysis, p: &Params) -> bool {
+    n.advanced && n.gray.is_some_and(|g| Converter::new(a, p, Encoding::Linear, Some(f32x3(g))).neutral_used())
+}
+
+/// Whether the picked gray point of `n` replaces the measured balance: it is used (Advanced, and it
+/// can be made gray).
+pub fn gray_overrides_balance(n: &Negative) -> bool {
+    let n = &n.sanitized();
+    let (p, a) = params(n);
+    gray_used(n, &a, &p)
 }
 
 fn measurement_of(m: &NegativeMeasurement) -> Measurement {
@@ -228,13 +243,14 @@ pub fn scan_colour_mean(pixels: &[[f32; 3]]) -> [f64; 3] {
 }
 
 /// Measures `src` (linear Rec.2020, the whole scan) as a negative, leaving `border` (a fraction of
-/// each edge) out.
+/// each edge) out. `neutral` brings each channel's median to the common one (a grey scene
+/// average); off, the scene keeps its own colour ([`Negative::measure_neutral`]).
 ///
 /// `border` is 0 to 0.45 (the film model's limit); anything else, including not a number, is an
 /// error.
-pub fn measure(src: &Rgb32f, border: f64) -> Result<NegativeMeasurement, String> {
+pub fn measure(src: &Rgb32f, border: f64, neutral: bool) -> Result<NegativeMeasurement, String> {
     check_border(border)?;
-    let o = lightcraft_film::MeasureOptions { border: border as f32, ..Default::default() };
+    let o = lightcraft_film::MeasureOptions { border: border as f32, neutral, ..Default::default() };
     Ok(measured(&lightcraft_film::measure::measure_samples(&scan_samples(src, &o, None)?, &o)?))
 }
 
@@ -254,8 +270,8 @@ pub fn sample(src: &Rgb32f, border: f64, base: Option<[f64; 3]>) -> Result<film:
 }
 
 /// The measurement of samples from [`sample`]: one frame's, or a roll's added together.
-pub fn measure_samples(samples: &film::ValueHistogram) -> Result<NegativeMeasurement, String> {
-    Ok(measured(&lightcraft_film::measure::measure_samples(samples, &lightcraft_film::MeasureOptions::default())?))
+pub fn measure_samples(samples: &film::ValueHistogram, neutral: bool) -> Result<NegativeMeasurement, String> {
+    Ok(measured(&lightcraft_film::measure::measure_samples(samples, &lightcraft_film::MeasureOptions { neutral, ..Default::default() })?))
 }
 
 /// `border` is 0 to 0.45 of each edge (the film model's limit); anything else, including not a
@@ -371,7 +387,7 @@ mod tests {
     fn a_measured_negative_turns_positive_and_grey_stays_grey() {
         let (w, h) = (120, 80);
         let mut img = scan(w, h);
-        let measured = measure(&img, 0.12).unwrap();
+        let measured = measure(&img, 0.12, true).unwrap();
         let mut s = DevelopSettings::default();
         s.negative.enabled = true;
         s.negative.measured = Some(measured);
@@ -438,11 +454,18 @@ mod tests {
         let (w, h) = (60, 40);
         let at = w * h / 2 + w / 3;
         let raw = scan(w, h);
-        let mut measured = measure(&raw, 0.12).unwrap();
+        let mut measured = measure(&raw, 0.12, true).unwrap();
         measured.balance = [0.8, 1.0, 1.25];
-        let negative =
-            Negative { enabled: true, advanced: true, measured: Some(measured), gray: Some(scan_colour(raw.data[at])), ..Negative::default() };
-        let mut s = DevelopSettings { negative, ..DevelopSettings::default() };
+        let mut s = DevelopSettings {
+            negative: Negative {
+                enabled: true,
+                advanced: true,
+                measured: Some(measured),
+                gray: Some(scan_colour(raw.data[at])),
+                ..Negative::default()
+            },
+            ..DevelopSettings::default()
+        };
         let spread = |c: [f32; 3]| c.iter().cloned().fold(f32::MIN, f32::max) - c.iter().cloned().fold(f32::MAX, f32::min);
         let mut img = raw.clone();
         apply(&mut img, &s);
@@ -452,6 +475,24 @@ mod tests {
         let mut balanced = raw.clone();
         apply(&mut balanced, &s);
         assert!(spread(balanced.data[at]) > 0.02, "{:?}", balanced.data[at]);
+    }
+
+    /// A gray point that can't be made gray (the film base levels to black) is ignored by the converter, so it
+    /// leaves the measured balance as it is.
+    #[test]
+    fn a_gray_point_that_cannot_neutralise_keeps_the_measured_balance() {
+        let raw = scan(60, 40);
+        let mut measured = measure(&raw, 0.12, true).unwrap();
+        measured.balance = [0.8, 1.0, 1.25];
+        let base = measured.base.map(f64::from);
+        let mut n = Negative { enabled: true, advanced: true, measured: Some(measured), gray: Some(base), ..Negative::default() };
+        assert!(!gray_overrides_balance(&n), "the base is black: nothing to make gray");
+        assert_eq!(params(&n).0.balance, f32x3([0.8, 1.0, 1.25].map(f64::from)));
+        n.gray = Some(scan_colour(raw.data[60 * 40 / 2 + 20]));
+        assert!(gray_overrides_balance(&n));
+        assert_eq!(params(&n).0.balance, [1.0; 3]);
+        n.advanced = false;
+        assert!(!gray_overrides_balance(&n), "Simple ignores the gray point");
     }
 
     #[test]
@@ -470,6 +511,22 @@ mod tests {
         };
         assert_eq!(run(false).data, plain.data);
         assert_ne!(run(true).data, plain.data);
+    }
+
+    /// The Advanced flag alone changes nothing: with every Advanced-only choice at its default, Advanced converts as
+    /// Simple does (what lets a flag-only edit leave an Auto white balance alone).
+    #[test]
+    fn the_advanced_flag_alone_leaves_the_positive_alone() {
+        let raw = scan(60, 40);
+        for preset in lightcraft_film::PRESETS.iter() {
+            let run = |advanced: bool| {
+                let mut img = raw.clone();
+                let negative = Negative { enabled: true, advanced, preset: preset.name.into(), ..Negative::default() };
+                apply(&mut img, &DevelopSettings { negative, ..DevelopSettings::default() });
+                img
+            };
+            assert_eq!(run(true).data, run(false).data, "{}", preset.name);
+        }
     }
 
     #[test]
@@ -609,10 +666,10 @@ mod tests {
     fn measure_rejects_a_border_that_is_not_one_and_ignores_bad_pixels() {
         let mut img = scan(60, 40);
         for b in [f64::NAN, -0.1, 0.5, f64::INFINITY] {
-            assert!(measure(&img, b).is_err(), "{b}");
+            assert!(measure(&img, b, true).is_err(), "{b}");
         }
         img.data[100] = [f32::NAN, f32::INFINITY, -5.0];
-        let m = measure(&img, 0.12).unwrap();
+        let m = measure(&img, 0.12, true).unwrap();
         for c in [m.base, m.black, m.white, m.balance].into_iter().flatten() {
             assert!(c.is_finite());
         }
@@ -648,9 +705,10 @@ mod tests {
             measured: Some(NegativeMeasurement { base: [0.0; 3], black: [f64::NAN; 3], white: [1.0; 3], balance: [f64::INFINITY; 3] }),
             roll: Some(u32::MAX),
             zap_crop: None,
+            measure_neutral: true,
         };
         apply(&mut img, &DevelopSettings { negative, ..DevelopSettings::default() });
         assert!(img.data.iter().flatten().all(|v| v.is_finite()), "{:?}", &img.data[..6]);
-        assert!(measure(&Rgb32f::new(0, 0), 0.08).is_err());
+        assert!(measure(&Rgb32f::new(0, 0), 0.08, true).is_err());
     }
 }
