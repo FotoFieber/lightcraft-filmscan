@@ -542,17 +542,20 @@ impl PreparedExport {
                             Ok(packet.has_location_metadata())
                         };
                         let mut xmp_has_location = false;
-                        // A PSD's embedded XMP is not read here (as upstream does): its resource
-                        // blocks are not a packet this check can parse.
-                        if !bytes.starts_with(b"8BPS") {
-                            if let Some(xmp) = embedded.xmp.as_deref() {
-                                xmp_has_location = check_packet(xmp, "embedded XMP")?;
-                            }
-                            // JPEG Extended XMP continues the main packet in further APP1 segments and can
-                            // hold GPS or a place on its own.
-                            if let Some(extended) = embedded.xmp_extended.as_deref() {
-                                xmp_has_location |= check_packet(extended, "Extended XMP")?;
-                            }
+                        // A PSD's embedded XMP may not parse (as upstream accepts): that alone
+                        // doesn't refuse the copy, but a location it does show still does.
+                        let psd = bytes.starts_with(b"8BPS");
+                        let check = |xmp: &str, what: &str| match check_packet(xmp, what) {
+                            Err(_) if psd => Ok(false),
+                            other => other,
+                        };
+                        if let Some(xmp) = embedded.xmp.as_deref() {
+                            xmp_has_location = check(xmp, "embedded XMP")?;
+                        }
+                        // JPEG Extended XMP continues the main packet in further APP1 segments and can
+                        // hold GPS or a place on its own.
+                        if let Some(extended) = embedded.xmp_extended.as_deref() {
+                            xmp_has_location |= check(extended, "Extended XMP")?;
                         }
                         let embeds_place_name =
                             [metadata.sublocation.as_deref(), metadata.city.as_deref(), metadata.state.as_deref(), metadata.country.as_deref()]
