@@ -227,16 +227,30 @@ All changes: [$UPSTREAM $BASE...$FORK $TAG](https://github.com/$UPSTREAM/compare
 
 Both are part of $BASE, without commands, a menu or a panel.
 
+Also in upstream's \`main\` since 2026-12-14, but in no LightCraft release yet (see 1b where this build has them):
+
+- **Convert Negative 3/4** — the engine commands
+  ([#5661](https://github.com/$UPSTREAM/pull/5661), by [@manueldeprada](https://github.com/manueldeprada), replacing
+  [#3986](https://github.com/$UPSTREAM/pull/3986) by [@smyrgeorge](https://github.com/smyrgeorge)).
+- **Convert Negative 4/4** — the Photo ▸ Convert Negative menu entry, the panel and the docs
+  ([#5685](https://github.com/$UPSTREAM/pull/5685), by [@manueldeprada](https://github.com/manueldeprada), replacing
+  [#3987](https://github.com/$UPSTREAM/pull/3987)).
+- [#5624](https://github.com/$UPSTREAM/pull/5624) (by [@manueldeprada](https://github.com/manueldeprada)): a narrow
+  measured range no longer converts to black.
+
+In this build the code of these three is upstream's, with our Film Scan names, panel and menu, Zap!, the roll mode and
+UnZap! on top.
+
 $up_block### 2. From open upstream pull requests
 
-Parts 3 and 4 of the series by Yorgos S. ([@smyrgeorge](https://github.com/smyrgeorge)), the engine commands and the
+Parts 2 to 4 of the series by Yorgos S. ([@smyrgeorge](https://github.com/smyrgeorge)), the engine commands and the
 Photo menu entry with its panel, with review fixes by Manuel de Prada Corral
-([@manueldeprada](https://github.com/manueldeprada)) after the review by [@eliets2](https://github.com/eliets2). Part 3
-continues upstream as [#5661](https://github.com/$UPSTREAM/pull/5661); its fixes for Auto Sync white balance and Auto
-Settings are in our own changes below. The list still shows our earlier copy of part 2, now merged upstream. Also
-[#5624](https://github.com/$UPSTREAM/pull/5624) by [@manueldeprada](https://github.com/manueldeprada) (a narrow measured
-range no longer converts to black) and [#4034](https://github.com/$UPSTREAM/pull/4034) (the import review remembers
-where copies go).
+([@manueldeprada](https://github.com/manueldeprada)) after the review by [@eliets2](https://github.com/eliets2). Upstream
+has since merged them in rebased form (section 1), so this list shows our earlier copies, which this build replaced
+with upstream's code where the two differ; part 3's fixes for Auto Sync white balance and Auto Settings are in our own
+changes below. Also [#5624](https://github.com/$UPSTREAM/pull/5624) by
+[@manueldeprada](https://github.com/manueldeprada) (merged upstream the same way) and
+[#4034](https://github.com/$UPSTREAM/pull/4034) (the import review remembers where copies go, still open).
 
 $from_prs
 ${video_block}### 3. Our own changes ($n_ours commits)

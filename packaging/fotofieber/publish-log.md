@@ -2,6 +2,30 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-16: release preparation 0.23.0+filmscan.1 (upstream main of 2026-12-15)
+
+- Upstream: no new release (v0.23.0 newest). `main` merged up to `3b46b4fc` (331 commits after v0.23.0; merge
+  `810943ef8`, own fix `7838d24b2`, version `949f6d774`). Catalog format 17, unchanged.
+- The Convert Negative series is now in upstream `main`: 2/4 (#5617), 3/4 (#5661), 4/4 (#5685: Photo menu entry, panel,
+  docs; not in v0.23.0) and #5624. Open there: #5775, #5777, #5782, #5783, #5787 and #5786 (Crop to Frame).
+- Conflicts (32 files): ours kept for the Film Scan names and panel, Zap!, roll mode, UnZap!, video import and the
+  README; upstream's `crates/film` (`lib.rs`, `film.rs`) and `pipeline/negative.rs` additions taken; the Map view taken
+  from upstream with our Fit to Selected Photos put back. No doubled code found (names checked; the build is clean).
+- One fix of our own in the merge: a PSD's unreadable XMP no longer refuses an Original copy with Remove Location, a
+  location in it still does (`7838d24b2`); `test.sh` had found it (`remove_location_refuses_original_with_iptc...`).
+- `test.sh` on `7838d24b2` (twice): passed apart from the 16 known failures; 21 tests skipped their checks.
+- Zap! against upstream's Crop to Frame (#5786) on 368 hand-corrected crops: Zap! 143/183/209 within 1/2/4 %,
+  Crop to Frame 23/39/60 on 365. Our comment is on #5786. On the Baden-Baden roll (new truth set `baden`, 12 scans of
+  6x6) Zap! alone 6/7/10, as one roll 8/9/12, Crop to Frame 2/4/4. A plateau test for the bottom edge was measured on
+  the whole truth set and dropped (net negative).
+- Local Windows build from `7838d24b2` (6 min 5 s in the VM); local Linux build installed as `lightcraft-cn`.
+- Pushed `filmscan` to `fotofieber` with the user's OK after `gh repo sync` (the global pre-push hook).
+- Packages built from `949f6d774`: `.deb` SHA256 `f981c290e2108de6316a6684ad8b22426c5f1329f1715f2394efb8992f5df908`;
+  GitHub build run 49709897163 (Windows x64, macOS aarch64 and x86_64, universal): green.
+- Tried by the maintainer: the local Linux build and a locally built Windows ZIP (both of the same code). The attached
+  macOS and Windows ZIPs were not tried by hand.
+- Screenshots are those of 2026-12-04.
+
 ## 2026-12-14: published 0.23.0+filmscan (upstream v0.23.0 and main of 2026-12-14)
 
 - `v0.23.0-filmscan` at `7420b972`; all packages built from `6f99cf6c` (the later commit only changes the release
