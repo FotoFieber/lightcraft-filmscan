@@ -227,7 +227,7 @@ All changes: [$UPSTREAM $BASE...$FORK $TAG](https://github.com/$UPSTREAM/compare
 
 Both are part of $BASE, without commands, a menu or a panel.
 
-Also in upstream's \`main\` since 2026-12-14, but in no LightCraft release yet (see 1b where this build has them):
+Also merged into upstream's \`main\` since 2026-12-14, but not yet in a LightCraft release. This build contains them (as part of 1b):
 
 - **Convert Negative 3/4** — the engine commands
   ([#5661](https://github.com/$UPSTREAM/pull/5661), by [@manueldeprada](https://github.com/manueldeprada), replacing
