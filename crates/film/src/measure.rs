@@ -53,13 +53,73 @@ impl Measurement {
     }
 }
 
-/// Measures a `w × h` scan of linear samples (row-major, 0..1 per channel).
-pub fn measure(pixels: &[[f32; 3]], w: usize, h: usize, o: &MeasureOptions) -> Result<Measurement, String> {
-    measure_samples(&sample(pixels, w, h, o)?, o)
+/// One frame of a roll: a `w × h` scan of linear samples (row-major, 0..1 per channel) and the fraction of
+/// each of its edges the measurement leaves out (0..0.45).
+#[derive(Clone, Copy, Debug)]
+pub struct Frame<'a> {
+    pub pixels: &'a [[f32; 3]],
+    pub w: usize,
+    pub h: usize,
+    pub border: f32,
 }
 
-/// The regular grid of pixels [`sample`] reads from a `w × h` scan: inside the border, every
-/// `step`-th row and column, at most about `o.max_samples` pixels.
+/// Measures a `w × h` scan of linear samples (row-major, 0..1 per channel); `o.border` is left out.
+pub fn measure(pixels: &[[f32; 3]], w: usize, h: usize, o: &MeasureOptions) -> Result<Measurement, String> {
+    measure_pooled(&[Frame { pixels, w, h, border: o.border }], o)
+}
+
+/// Measures several frames together: each is sampled on its own (inside its own `border`, at most
+/// `o.max_samples` pixels on a regular grid), and the samples of all of them make one histogram per channel, so
+/// the black and white points and the balance are the roll's. One frame gives the same measurement as
+/// [`measure`]. `o.border` is not read: each frame has its own. A frame with no samples (its border leaves no
+/// pixels) is an error, as in [`measure`].
+pub fn measure_pooled(frames: &[Frame], o: &MeasureOptions) -> Result<Measurement, String> {
+    let mut pool = Pool::new();
+    for f in frames {
+        pool.add(f, o)?;
+    }
+    pool.finish(o)
+}
+
+/// The samples of the frames of a roll added so far, for a host that reads one frame at a time
+/// ([`measure_pooled`] is the same for frames already in memory).
+#[derive(Default)]
+pub struct Pool {
+    // The histogram is binned on the sRGB-encoded values, which spread the dense end (the
+    // highlights, near 0 in linear light) over many more bins than a linear scale would.
+    hist: ValueHistogram,
+}
+
+impl Pool {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds the samples of `f`: inside its own border, at most `o.max_samples` of them on a regular grid.
+    pub fn add(&mut self, f: &Frame, o: &MeasureOptions) -> Result<(), String> {
+        let (w, h) = (f.w, f.h);
+        if f.pixels.len() < w.saturating_mul(h) {
+            return Err("the image is smaller than its size says".into());
+        }
+        let g = SampleGrid::new(w, h, f.border, o.max_samples)?;
+        for y in g.rows() {
+            for x in g.cols() {
+                if let Some(p) = f.pixels.get(y * w + x) {
+                    self.hist.push(Encoding::Srgb.encode3(*p));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The measurement of all the samples added.
+    pub fn finish(&self, o: &MeasureOptions) -> Result<Measurement, String> {
+        measure_samples(&self.hist, o)
+    }
+}
+
+/// The regular grid of pixels a scan is sampled on: inside the border, every `step`-th row and
+/// column, at most about `max_samples` pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SampleGrid {
     pub x0: usize,
@@ -72,14 +132,19 @@ pub struct SampleGrid {
 impl SampleGrid {
     /// The grid for a `w × h` scan measured with `o`; an error when the border leaves no pixels.
     pub fn of(w: usize, h: usize, o: &MeasureOptions) -> Result<Self, String> {
-        let border = if o.border.is_finite() { o.border.clamp(0.0, 0.45) } else { 0.0 };
+        Self::new(w, h, o.border, o.max_samples)
+    }
+
+    /// The grid for a `w × h` scan with `border` of each edge left out.
+    pub fn new(w: usize, h: usize, border: f32, max_samples: usize) -> Result<Self, String> {
+        let border = if border.is_finite() { border.clamp(0.0, 0.45) } else { 0.0 };
         let (bx, by) = ((w as f32 * border) as usize, (h as f32 * border) as usize);
         let (x0, x1, y0, y1) = (bx, w.saturating_sub(bx), by, h.saturating_sub(by));
         if x1 <= x0 || y1 <= y0 {
             return Err("the border leaves no pixels to measure".into());
         }
         let area = (x1 - x0).saturating_mul(y1 - y0);
-        let step = (libm::ceil(libm::sqrt(area as f64 / o.max_samples.max(1) as f64)) as usize).max(1);
+        let step = (libm::ceil(libm::sqrt(area as f64 / max_samples.max(1) as f64)) as usize).max(1);
         Ok(Self { x0, x1, y0, y1, step })
     }
 
@@ -94,29 +159,14 @@ impl SampleGrid {
     }
 }
 
-/// The samples [`measure`] reads from a `w × h` scan: the pixels inside the border, on a grid of
+/// The samples [`measure`] reads from a `w × h` scan: the pixels inside `o.border`, on a grid of
 /// at most `o.max_samples` ([`SampleGrid`]). Several scans' samples added together
-/// ([`ValueHistogram::add`]) measure as one, as a lab measures a roll. A host may read the grid
-/// itself, in parts added together: the histogram counts, so the order doesn't matter.
+/// ([`ValueHistogram::add`]) measure as one. A host may read the grid itself, in parts added
+/// together: the histogram counts, so the order doesn't matter.
 pub fn sample(pixels: &[[f32; 3]], w: usize, h: usize, o: &MeasureOptions) -> Result<ValueHistogram, String> {
-    if pixels.len() < w.saturating_mul(h) {
-        return Err("the image is smaller than its size says".into());
-    }
-    let g = SampleGrid::of(w, h, o)?;
-    // The histogram is binned on the sRGB-encoded values, which spread the dense end (the
-    // highlights, near 0 in linear light) over many more bins than a linear scale would.
-    let mut hist = ValueHistogram::new();
-    for y in g.rows() {
-        for x in g.cols() {
-            if let Some(p) = pixels.get(y * w + x) {
-                hist.push(Encoding::Srgb.encode3(*p));
-            }
-        }
-    }
-    if hist.count() == 0 {
-        return Err("no pixels to measure".into());
-    }
-    Ok(hist)
+    let mut pool = Pool::new();
+    pool.add(&Frame { pixels, w, h, border: o.border }, o)?;
+    Ok(pool.hist)
 }
 
 /// The measurement of samples taken by [`sample`] (one scan's, or several added together).
@@ -203,6 +253,45 @@ mod tests {
         assert_eq!(picked.black, [1.0; 3]);
     }
 
+    /// Pooling one frame is measuring it, and two frames of different exposure measure between their own.
+    #[test]
+    fn a_pooled_measurement_of_one_frame_is_its_own_and_two_frames_lie_between() {
+        let (w, h) = (300, 200);
+        let o = MeasureOptions { border: 0.12, ..MeasureOptions::default() };
+        let px = scan(w, h);
+        let alone = measure(&px, w, h, &o).unwrap();
+        fn frame(pixels: &[[f32; 3]], w: usize, h: usize, border: f32) -> Frame<'_> {
+            Frame { pixels, w, h, border }
+        }
+        let frame = |pixels| frame(pixels, w, h, o.border);
+        assert_eq!(measure_pooled(&[frame(&px)], &o).unwrap(), alone);
+        // a frame exposed one stop denser: its values are scaled toward the white point
+        let dense: Vec<[f32; 3]> = px.iter().map(|p| p.map(|v| v * 0.5)).collect();
+        let (a, b) = (measure(&dense, w, h, &o).unwrap(), alone);
+        let pooled = measure_pooled(&[frame(&px), frame(&dense)], &o).unwrap();
+        for ch in 0..3 {
+            let (lo, hi) = (a.white[ch].min(b.white[ch]), a.white[ch].max(b.white[ch]));
+            assert!(pooled.white[ch] >= lo * 0.999 && pooled.white[ch] <= hi * 1.001, "white {ch}: {pooled:?} {a:?} {b:?}");
+            let (lo, hi) = (a.black[ch].min(b.black[ch]), a.black[ch].max(b.black[ch]));
+            assert!(pooled.black[ch] >= lo * 0.999 && pooled.black[ch] <= hi * 1.001, "black {ch}: {pooled:?} {a:?} {b:?}");
+        }
+        // a frame with no pixels fails the roll
+        assert!(measure_pooled(&[frame(&px), Frame { border: 0.1, w: 0, h: 0, pixels: &[] }], &o).is_err());
+    }
+
+    #[test]
+    fn bad_input_is_an_error_not_a_panic() {
+        assert!(measure(&[], 0, 0, &MeasureOptions::default()).is_err());
+        assert!(measure(&[[0.5; 3]; 4], 10, 10, &MeasureOptions::default()).is_err(), "short buffer");
+        assert!(measure(&[[0.5; 3]; 100], 10, 10, &MeasureOptions::default()).is_err(), "flat image");
+        let px = scan(40, 30);
+        assert!(measure(&px, 40, 30, &MeasureOptions { border: f32::NAN, ..MeasureOptions::default() }).is_ok());
+        // One sample has no range: an error too.
+        assert!(measure(&px, 40, 30, &MeasureOptions { max_samples: 0, ..MeasureOptions::default() }).is_err());
+        let nan = vec![[f32::NAN, f32::INFINITY, -1.0]; 100];
+        assert!(measure(&nan, 10, 10, &MeasureOptions::default()).is_err());
+    }
+
     #[test]
     fn pooled_samples_measure_a_roll_between_its_frames() {
         let (w, h) = (300, 200);
@@ -225,18 +314,5 @@ mod tests {
             assert!(roll.white[ch] >= lo - 1e-3 && roll.white[ch] <= hi + 1e-3, "{roll:?}");
         }
         assert!(measure_samples(&ValueHistogram::new(), &o).is_err(), "nothing sampled");
-    }
-
-    #[test]
-    fn bad_input_is_an_error_not_a_panic() {
-        assert!(measure(&[], 0, 0, &MeasureOptions::default()).is_err());
-        assert!(measure(&[[0.5; 3]; 4], 10, 10, &MeasureOptions::default()).is_err(), "short buffer");
-        assert!(measure(&[[0.5; 3]; 100], 10, 10, &MeasureOptions::default()).is_err(), "flat image");
-        let px = scan(40, 30);
-        assert!(measure(&px, 40, 30, &MeasureOptions { border: f32::NAN, ..MeasureOptions::default() }).is_ok());
-        // One sample has no range: an error too.
-        assert!(measure(&px, 40, 30, &MeasureOptions { max_samples: 0, ..MeasureOptions::default() }).is_err());
-        let nan = vec![[f32::NAN, f32::INFINITY, -1.0]; 100];
-        assert!(measure(&nan, 10, 10, &MeasureOptions::default()).is_err());
     }
 }

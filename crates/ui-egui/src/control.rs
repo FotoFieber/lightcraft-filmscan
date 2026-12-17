@@ -129,6 +129,7 @@ pub fn inspect(app: &LightcraftApp, ctx: &egui::Context) -> Value {
         "canvasRect": app.canvas_rect.map(rect_json),
         "imageRect": app.image_rect.map(rect_json),
         "scroll": {"grid": app.grid_scroll, "filmstrip": app.film_scroll},
+        "secondWindow": crate::panels::second::inspect(app),
         "active": app.session.active().map(|p| p.0),
         "selection": app.session.selection.ids.iter().map(|p| p.0).collect::<Vec<_>>(),
         "activeMask": app.session.active_mask,
@@ -378,6 +379,13 @@ pub fn handle(app: &mut LightcraftApp, ctx: &egui::Context, req: &ControlRequest
                 ctx.request_repaint();
                 return started;
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            if matches!(id, "library.inspectLightroom" | "library.importLightroom") && params.get("wait").and_then(Value::as_bool) == Some(true) {
+                // the task runs on a worker: answered when it is done, not by holding this thread
+                let started = crate::lightroom_import::ask(app, id, &params, req.reply.clone());
+                ctx.request_repaint();
+                return started;
+            }
             if id == "library.findSimilar" {
                 // reads every photo: on a worker thread, answered when it is done
                 let started = crate::find_similar::ask(app, &params, req.reply.clone());
@@ -469,6 +477,8 @@ pub fn handle(app: &mut LightcraftApp, ctx: &egui::Context, req: &ControlRequest
                     u.collapsed_sidebar.clear();
                     u.toast = app.ui.toast.clone();
                     u.kept_wb_toast = app.ui.kept_wb_toast.clone();
+                    u.second_follow = app.ui.second_follow;
+                    u.masks_hidden = app.ui.masks_hidden.clone();
                     // the panel a tool panel took the place of, to put back when it closes, survives a ui.set
                     u.tool_return = app.ui.tool_return;
                     u.right_seen = app.ui.right_seen;
@@ -488,8 +498,9 @@ pub fn handle(app: &mut LightcraftApp, ctx: &egui::Context, req: &ControlRequest
                     // the Map view's state that isn't saved (a copied position, Show Map approvals)
                     u.map.keep_unsaved(&app.ui.map);
                     let right_changed = u.right != app.ui.right;
-                    crate::docking::cancel_replaced_gesture(app, u.docking.as_deref());
+                    crate::docking::cancel_replaced_gesture(app, u.docking.as_ref());
                     app.ui = u;
+                    app.end_stale_mask_preview();
                     if right_changed {
                         // noted now, as a command does: the next request may open a tool before a frame is drawn
                         app.ui.note_right();

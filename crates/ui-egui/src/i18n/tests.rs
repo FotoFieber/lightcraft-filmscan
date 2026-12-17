@@ -1256,6 +1256,7 @@ fn date_headings_in_every_language() {
     assert_eq!(date_group_label("2026-09-20", false), "Sunday, 20 September 2026");
     assert_eq!(date_group_label("2026-09-20", true), "Sunday, 20");
     assert_eq!(date_group_label("2026-09", true), "September");
+    assert_eq!(date_group_label("2026-09-01/2026-09-18", false), "September 2026, 1–18");
     assert_eq!(display_time("2026-09-20T16:04:05"), lightcraft_catalog::dates::display_time("2026-09-20T16:04:05"));
     for language in Locale::ALL {
         set_language(*language);
@@ -1265,10 +1266,12 @@ fn date_headings_in_every_language() {
             assert!(date_group_label("2026-09-20", true).contains("20"), "{language:?}");
             assert!(date_group_label("2026-09", false).contains("2026"), "{language:?}");
             assert!(date_group_label("2026", false).contains("2026"), "{language:?}");
+            let fold = date_group_label("2026-09-01/2026-09-18", false);
+            assert!(fold.contains("18") && fold.contains("2026"), "{language:?}: {fold}");
             assert_eq!(display_time("2026-09-20T16:04:05"), format!("{day} 16:04:05"), "{language:?}");
             assert_eq!(display_time("2026-09-20T16:04:05Z"), format!("{day} 16:04:05"), "{language:?}: a movie's UTC time shows without its zone");
         }
-        for key in ["", "abcd", "2026-xx", "2026-13", "2026-09-xx", "２０２６-09"] {
+        for key in ["", "abcd", "2026-xx", "2026-13", "2026-09-xx", "２０２６-09", "2026-13-01/2026-13-18", "2026-09-0é/2026-09-1"] {
             assert!(!date_group_label(key, false).contains('{'), "{language:?}: {key:?}");
             assert!(!date_group_label(key, true).contains('{'), "{language:?}: {key:?}");
         }
@@ -1447,6 +1450,8 @@ fn plain_messages() -> std::collections::BTreeSet<String> {
         crate::panels::notices::CRASH_REPORTING_UNAVAILABLE,
         crate::panels::notices::MAP_SOURCE_UNAVAILABLE,
     ]);
+    // the activity rows of background jobs reach `tr` through the row's label
+    labels.extend([crate::negative_task::CONVERT_LABEL, crate::negative_task::ROLL_LABEL]);
     Locale::ALL
         .iter()
         .flat_map(|language| language.catalog().keys())

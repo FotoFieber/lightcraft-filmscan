@@ -223,7 +223,8 @@ pub fn positive<'a>(src: &'a Rgb32f, s: &DevelopSettings) -> std::borrow::Cow<'a
     std::borrow::Cow::Owned(img)
 }
 
-/// The linear sRGB colour of a source pixel (linear Rec.2020), as the panel's picker stores it.
+/// The linear sRGB colour of one source pixel (linear Rec.2020), clamped to 0..1 as [`apply`] reads it. The
+/// picker stores [`scan_colour_mean`] of a neighbourhood, built from this.
 pub fn scan_colour(rec2020: [f32; 3]) -> [f64; 3] {
     to_srgb().apply(rec2020.map(f64::from)).map(|v| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 })
 }
@@ -242,7 +243,8 @@ pub fn scan_colour_mean(pixels: &[[f32; 3]]) -> [f64; 3] {
     acc.map(|v| v / pixels.len().max(1) as f64)
 }
 
-/// Measures `src` (linear Rec.2020, the whole scan) as a negative, leaving `border` (a fraction of
+/// Measures `src` (linear Rec.2020: the area to measure, which the caller has cut from the scan, as the oriented
+/// scan cropped to the photo's crop) as a negative, leaving `border` (a fraction of
 /// each edge) out. `neutral` brings each channel's median to the common one (a grey scene
 /// average); off, the scene keeps its own colour ([`Negative::measure_neutral`]).
 ///
@@ -339,6 +341,35 @@ fn scan_samples(src: &Rgb32f, o: &lightcraft_film::MeasureOptions, scale: Option
 fn measured(m: &lightcraft_film::Measurement) -> NegativeMeasurement {
     let d = |v: [f32; 3]| v.map(f64::from);
     NegativeMeasurement { base: d(m.base), black: d(m.black), white: d(m.white), balance: d(m.balance) }
+}
+
+/// The measurement of a roll: the frames' samples pooled into one, added one frame at a time, so
+/// the roll keeps their histogram and not the scans. The engine reads up to `read_batch()` scans
+/// at once and adds them in turn.
+pub struct RollMeasure {
+    hist: film::ValueHistogram,
+    neutral: bool,
+}
+
+impl RollMeasure {
+    /// `neutral` is [`Negative::measure_neutral`] for the one measurement.
+    pub fn new(neutral: bool) -> Self {
+        Self { hist: film::ValueHistogram::new(), neutral }
+    }
+
+    /// Adds the samples of `src` (as [`measure`] reads it) inside `border` of each of its edges:
+    /// 0 to 0.45, else an error.
+    pub fn add(&mut self, src: &Rgb32f, border: f64) -> Result<(), String> {
+        check_border(border)?;
+        let o = lightcraft_film::MeasureOptions { border: border as f32, ..Default::default() };
+        self.hist.add(&scan_samples(src, &o, None)?);
+        Ok(())
+    }
+
+    /// The one measurement of the frames added.
+    pub fn finish(&self) -> Result<NegativeMeasurement, String> {
+        measure_samples(&self.hist, self.neutral)
+    }
 }
 
 /// A scan pixel (linear Rec.2020) whose channels sit at `u` between the default conversion's
@@ -706,6 +737,7 @@ mod tests {
             roll: Some(u32::MAX),
             zap_crop: None,
             measure_neutral: true,
+            measure_border: f64::NAN,
         };
         apply(&mut img, &DevelopSettings { negative, ..DevelopSettings::default() });
         assert!(img.data.iter().flatten().all(|v| v.is_finite()), "{:?}", &img.data[..6]);

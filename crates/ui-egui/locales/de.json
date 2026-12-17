@@ -3624,7 +3624,7 @@
   "From Preset": "Aus Vorgabe",
   "Tone": "Tonwerte",
   "Measure Again": "Erneut messen",
-  "Zap! finds the frame, straightens and crops to it and picks the film base. Otherwise the film base and levels are measured inside the crop, 8 % in from each edge: crop to the frame and measure again if the holder or the border shows.": "Zap! findet das Bild, richtet es gerade aus, schneidet es zu und wählt die Filmbasis. Sonst werden Filmbasis und Tonwerte innerhalb des Zuschnitts gemessen, 8 % von jedem Rand entfernt: Schneide auf das Bild zu und miss erneut, wenn der Filmhalter oder der Rand zu sehen ist.",
+  "Zap! finds the frame, straightens and crops to it and picks the film base. Otherwise the film base and levels are measured inside the crop, {} % in from each edge: crop to the frame and measure again if the holder or the border shows.": "Zap! findet das Bild, richtet es gerade aus, schneidet es zu und wählt die Filmbasis. Sonst werden Filmbasis und Tonwerte innerhalb des Zuschnitts gemessen, {} % von jedem Rand entfernt: Schneide auf das Bild zu und miss erneut, wenn der Filmhalter oder der Rand zu sehen ist.",
   "Pick the film base from the unexposed border": "Filmbasis am unbelichteten Rand aufnehmen",
   "Pick something that should be gray": "Etwas aufnehmen, das grau sein soll",
   "Where the crop sits on the frame's edge": "Wo der Zuschnitt am Bildrand liegt",
