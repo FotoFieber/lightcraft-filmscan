@@ -2,6 +2,32 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-18: release preparation 0.23.0+filmscan.2 (upstream main of 2026-12-17)
+
+- Upstream: no new release (v0.23.0 newest). `main` merged up to `1fa8a0d4` (609 commits after the last merge,
+  `3b46b4fc`; merge `c7ee944a2`, format commit `87ed72279`, version `e8f05bab3`). The journal format went from 18 to 20
+  on upstream's side (source facts, lens shading, the measurement border).
+- New in upstream `main` that touches ours: roll measurement and batch conversion run in the background
+  (`negative_task`), `develop.negativeRoll` (Measure Selection as a Roll), the settings group split into Convert
+  Negative and Negative Measurement, a preset update keeps its negative groups, Auto Sync sends the crop rectangle
+  with its angle, the point pickers moved to `point_pick`, videos' duration in the Info panel.
+- Conflicts (16 files). Measurement: upstream's `Pool`/`Frame`/`RollMeasure` taken, our `SampleGrid`, `sample` and
+  `measure_samples` (Zap!'s roll) kept on top of them. Settings groups are named Film Scan and Film Scan
+  Measurement. `cmd/negative.rs` taken from upstream, with Zap!, UnZap!, the `roll` reset and `edit_develop` put back.
+  Doubled code found and removed: `write_atomic_nosync_with` in `safe_file.rs`. Our photo.convertNegative helper was
+  dropped for upstream's version (several selected photos).
+- `test.sh` on `87ed72279`: passed apart from the 16 known failures; 21 tests skipped their checks. One known failure
+  (`filmstrip_stack_badge_expands_and_collapses_the_stack`) passed this time.
+- Zap! against upstream's Crop to Frame (#5786, head `25ce67f7b`, still open) on 368 hand-corrected crops, within
+  1/2/4 %: Zap! 143/183/209 (unchanged by the merge), Crop to Frame `auto` 16/34/76, `holder` 8/24/59, `picture`
+  20/28/46. Our comment is on #5786 (2026-12-18).
+- Local Windows build from `87ed72279` (6 min 29 s in the VM); local Linux build installed as `lightcraft-cn`
+  (previous: `.pre-merge1217.bak`).
+- Tried by the maintainer: the local Linux build and a locally built Windows ZIP (both of the same code). The attached
+  macOS and Windows ZIPs were not tried by hand.
+- Packages built from `e8f05bab3`: `.deb` SHA256 `b35f3681b67477f68c8033c57ae66a78e78e2e65ae54ebbae8c531297d871327`.
+- Screenshots are those of 2026-12-04.
+
 ## 2026-12-16: release preparation 0.23.0+filmscan.1 (upstream main of 2026-12-15)
 
 - Upstream: no new release (v0.23.0 newest). `main` merged up to `3b46b4fc` (331 commits after v0.23.0; merge
