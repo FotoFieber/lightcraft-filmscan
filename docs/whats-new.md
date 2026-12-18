@@ -7,6 +7,12 @@
   Profile by lens maker, then shortest focal length, so a maker's older and newer names for one lens family (a
   "Zoom-Nikkor" and a "Nikkor" 24-70mm) stay together. "By name" is the default and lists them as before.
 
+### A hand-chosen lens profile is remembered for the camera and lens
+- Nikon's DSLRs record only a lens's specification, such as 24-70mm f/2.8, which several lenses share, so LightCraft
+  can't pick the profile itself. When you choose the profile by hand for one photo, the other photos of that camera and
+  specification now get it too, including the ones already in your library, and so do the ones you import later.
+  Settings ▸ General ▸ Lens profiles ▸ Forget Remembered Lens Profiles takes the choices back.
+
 ### Library files are never read or locked through a link
 - Opening or checking a library no longer reads or locks a file through a symbolic link at a catalog file's name
   (issues #2552, #2122). Links at `catalog.snap`, `catalog.log` and the settings files such as `prefs.json` are no
