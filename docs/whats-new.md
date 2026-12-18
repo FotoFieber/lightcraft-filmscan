@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Lens profile list ordered by make and focal length
+- Settings ▸ General ▸ Lens profiles has a new "Lens list order". "By make and focal length" lists Optics ▸ Lens
+  Profile by lens maker, then shortest focal length, so a maker's older and newer names for one lens family (a
+  "Zoom-Nikkor" and a "Nikkor" 24-70mm) stay together. "By name" is the default and lists them as before.
+
 ### Library files are never read or locked through a link
 - Opening or checking a library no longer reads or locks a file through a symbolic link at a catalog file's name
   (issues #2552, #2122). Links at `catalog.snap`, `catalog.log` and the settings files such as `prefs.json` are no
