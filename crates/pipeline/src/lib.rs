@@ -797,7 +797,7 @@ pub fn colour_noise(src: &Rgb32f, info: &SourceInfo, p: &Plan<'_>) -> Option<nrc
                 local::white_balance_for_nr(img, info, s, p.signed_nr);
                 local::apply_luminance_nr(img, lum, local::nr_contrast_weight(s));
             }
-       })
+        })
     });
     let noise = timed("noise tile fit", || nrc_joint::noise_of_owned_tiles(tiles));
     if let Some(t) = t {

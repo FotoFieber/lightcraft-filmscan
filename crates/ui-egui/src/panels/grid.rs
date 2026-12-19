@@ -902,7 +902,7 @@ pub(super) fn is_clip(photo: &lightcraft_catalog::Photo) -> bool {
 }
 
 pub(super) fn paint_cell_thumbnail(
-   app: &mut LightcraftApp,
+    app: &mut LightcraftApp,
     p: &egui::Painter,
     t: &Tokens,
     id: PhotoId,

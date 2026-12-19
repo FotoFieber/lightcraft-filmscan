@@ -165,7 +165,7 @@ fn full_screen_moves_the_left_buttons_into_the_traffic_lights_space() {
     let right_padding = window_right - widget(&h, "icon:discord").right();
     assert_eq!(widget(&h, "icon:sidebar").left(), right_padding, "My Photos as far from the left edge as Discord is from the right");
     h.request("ui.menu.invoke", json!({"id": "view.enterFullScreen"}), T);
-   play(&mut h);
+    play(&mut h);
     assert!(!h.app.window_is_fullscreen);
     assert_eq!(widget(&h, "icon:sidebar").left(), windowed, "leaving full screen restores the room for the traffic lights");
 }

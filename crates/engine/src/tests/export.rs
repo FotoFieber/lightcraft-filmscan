@@ -1256,7 +1256,7 @@ fn an_original_exports_sidecar_follows_the_metadata_policy_for_film_fields() {
         let has = ["lc:filmStock", "lc:filmCamera", "lc:filmLens"].map(|name| xmp.contains(name));
         assert_eq!(has, want, "{policy:?}");
     }
-   let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Issue #93: the native writer truncated the target first; a failure mid-write (full disk,
