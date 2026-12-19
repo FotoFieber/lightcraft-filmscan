@@ -175,6 +175,14 @@ jobs:
           RUNNER_NAME_TESTED: ${{ inputs.runner }}
         run: |
           r="$RUNNER_TEMP/results"
+          # a pipe to `tee` below would hide the comparison's exit status, so keep it
+          set -o pipefail
+          # no results from the app test (its job never ran, or died before exporting): nothing was compared, and
+          # that is a failure, not a pass
+          if [[ ! -d "$r/mactest-$RUNNER_NAME_TESTED" ]]; then
+            echo "::error::The app test left no results on $RUNNER_NAME_TESTED; nothing was compared with Linux."
+            exit 1
+          fi
           status=0
           for kind in cpu gpu; do
             python3 -I packaging/fotofieber/mactest/compare-png.py "$r/mactest-linux" \

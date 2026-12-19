@@ -3,7 +3,7 @@
 
     compare-png.py <reference> <other> [--label TEXT]
 
-Prints a Markdown table (differences in 8-bit levels). Exits with 1 when a file is missing, a size
+Prints a Markdown table (differences in 8-bit levels). Exits with 1 when there is nothing to compare, a file is missing, a size
 differs, the mean difference is above 1 level or more than 0.1 % of the values differ by more than 4.
 """
 import struct
@@ -65,7 +65,8 @@ def main():
     label = sys.argv[4] if len(sys.argv) > 4 and sys.argv[3] == "--label" else f"{ref.name} / {other.name}"
     files = sorted(ref.glob("*.png"))
     print(f"### {label}\n\n| Scan | Size | Mean | Max | > {FAR_LEVELS:g} levels | Result |\n|---|---|---|---|---|---|")
-    failed = not files
+    # nothing to compare, or no folder of the other side at all: a failure, not an empty table that passes
+    failed = not files or not other.is_dir()
     for f in files:
         g = other / f.name
         if not g.is_file():
