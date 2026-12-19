@@ -10,7 +10,7 @@ use lightcraft_develop::DevelopSettings;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, cmd, has_active};
-use crate::{Result, Session};
+use crate::{AutoWb, Result, Session};
 
 impl Session {
     /// The settings the "before" side of photo `p` renders with.
@@ -62,7 +62,8 @@ fn before_to_after(s: &mut Session, swap: bool) -> Result<Value> {
     let photo = s.catalog.photo(id).ok_or_else(|| bad(c, "no photo"))?;
     let after = photo.develop.clone();
     let before = s.before.get(&id).map(|b| (**b).clone()).unwrap_or_else(|| photo.import_defaults());
-    s.edit_develop(id, before, if swap { "Swap Before and After" } else { "Copy Before to After" })?;
+    // (the before side shows its own white balance, Auto numbers included: they are restored as they are)
+    s.edit_develop_with(id, before, if swap { "Swap Before and After" } else { "Copy Before to After" }, AutoWb::Keep)?;
     if swap {
         s.before.insert(id, after);
     }

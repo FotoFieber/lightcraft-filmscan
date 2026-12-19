@@ -30,6 +30,7 @@ pub mod canvas_keys;
 pub mod channel;
 mod command_error;
 pub mod control;
+mod crop_suggestions;
 pub mod destination;
 pub mod dialogs;
 pub mod docking;
@@ -199,6 +200,8 @@ pub struct LightcraftApp {
     /// upgraded library…, issues #103 and #5658).
     pub notices: Vec<panels::notices::Notice>,
     pub(crate) updates_rt: updates_ui::Runtime,
+    /// Per-arrival delays after repeated failures to place a watched copy.
+    auto_import_retries: import::AutoRetries,
     /// Quitting was stopped to ask first: changes couldn't be saved, or tasks are running.
     pub quit_prompt: Option<QuitPrompt>,
     /// Keyboard/focus/input state for the prompt above, including its one-frame creation barrier.
@@ -308,6 +311,8 @@ pub struct LightcraftApp {
     drop_pending: Vec<String>,
     /// The text the UI last put on the clipboard (`ui.inspect` → `copied`).
     pub copied: Option<String>,
+    /// Status of the last image sent to the host clipboard, without holding the pixels.
+    pub(crate) clipboard_photo: Option<Value>,
     /// Native file dialogs up for commands (`pick`): each command runs again when its closes.
     pub(crate) pending_picks: Vec<pick::Pending>,
     /// A library opened from a menu or the Open Library dialog, waiting for its message to show (#2718).
@@ -703,6 +708,7 @@ pub fn split_presets(dropped: Vec<String>) -> (Vec<String>, Vec<String>) {
 /// Results recomputed only when the catalog (or their inputs) change.
 #[derive(Default)]
 pub struct Caches {
+    crop_suggestions: Option<crop_suggestions::State>,
     keyword_tree: Option<(u64, std::sync::Arc<Vec<lightcraft_catalog::KeywordNode>>)>,
     /// The Bursts panel's bursts, by the view's generation.
     bursts: Option<(u64, panels::bursts::Shown)>,

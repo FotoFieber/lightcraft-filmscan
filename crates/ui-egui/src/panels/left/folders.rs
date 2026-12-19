@@ -311,6 +311,43 @@ fn move_photos_here(app: &mut LightcraftApp, ctx: &egui::Context, ids: Option<&[
     }
 }
 
+/// What moving the folder `name` into the folder `into` says: where it went, how many library
+/// photos went with it (only when some did), and that Undo puts it back.
+pub(crate) fn folder_moved_text(name: &str, into: &str, photos: u64) -> String {
+    if photos == 0 {
+        crate::i18n::tr_format!("Moved “{name}” into “{into}”. Edit → Undo moves it back.", name = name, into = into)
+    } else {
+        crate::i18n::tr_format!("Moved “{name}” into “{into}”. Photos: {n}. Edit → Undo moves it back.", name = name, into = into, n = photos)
+    }
+}
+
+/// The last name of a path, or the whole path when it has none (a disk's root).
+fn last_name(path: &str) -> String {
+    std::path::Path::new(path.trim_end_matches(['/', '\\'])).file_name().map_or_else(|| path.to_string(), |n| n.to_string_lossy().to_string())
+}
+
+/// What a finished `folder.move` (its result `r`: the folder's new `path` and the photos that went
+/// along) says, whether its destination was asked for at once or later
+/// ([`crate::pick::answered_message`]).
+pub(crate) fn folder_moved_message(r: &serde_json::Value) -> Option<String> {
+    let to = r["path"].as_str()?;
+    let into = std::path::Path::new(to).parent().map_or_else(String::new, |p| p.to_string_lossy().to_string());
+    Some(folder_moved_text(&last_name(to), &last_name(&into), r["inLibrary"].as_u64().unwrap_or(0)))
+}
+
+/// Move Folder To…, from the Folders tree and from Local: move the folder `path` into `into`
+/// on disk (photos follow, one undo step) and say in a toast where it went.
+pub(crate) fn move_folder_to(app: &mut LightcraftApp, ctx: &egui::Context, path: &str, into: &str) {
+    match app.run("folder.move", json!({"path": path, "into": into})) {
+        Ok(r) => {
+            if let Some(text) = folder_moved_message(&r) {
+                app.toast(ctx, text);
+            }
+        }
+        Err(e) => app.toast(ctx, e),
+    }
+}
+
 /// The context menu of a Folders row: a folder's own, a disk's (remove it).
 fn row_menu(app: &mut LightcraftApp, ui: &mut egui::Ui, n: &FolderNode) {
     if !n.volume {
@@ -336,6 +373,31 @@ fn locate_missing_item(app: &mut LightcraftApp, ui: &mut egui::Ui, n: &FolderNod
         && let Err(e) = app.run("file.findMissing", json!({"within": n.path}))
     {
         app.toast(ui.ctx(), e);
+    }
+}
+
+/// Find Missing Photos Here of a folder's menu: the library's photos whose files are gone are looked for in this folder
+/// and the folders inside it (File ▸ Find Missing Photos… with this folder chosen), for files moved here outside
+/// LightCraft.
+/// `locate_on_menu` says whether Locate Missing Files… is on the same menu, so the "not on disk" toast may point to it.
+pub(super) fn find_missing_here_item(app: &mut LightcraftApp, ui: &mut egui::Ui, path: &str, locate_on_menu: bool) {
+    if entry("folder", crate::i18n::tr("Find Missing Photos Here"))
+        .tip(crate::i18n::tr("Looks in this folder and the folders inside it for the library's missing photos, and relinks them"))
+        .widget("folderFindMissingHere")
+        .show(ui)
+    {
+        // Checked at the click, not while the menu is open, so no frame stats the folder. A folder that moved or was
+        // deleted outside LightCraft has nothing to search in: point to Locate Missing Files… instead.
+        if !std::path::Path::new(path).is_dir() {
+            let text = if locate_on_menu {
+                crate::i18n::tr("This folder is not on disk. Use Locate Missing Files… to choose where its files went")
+            } else {
+                crate::i18n::tr("This folder is not on disk")
+            };
+            app.toast(ui.ctx(), text);
+        } else if let Err(e) = app.run("file.findMissing", json!({"folder": path})) {
+            app.toast(ui.ctx(), e);
+        }
     }
 }
 
@@ -405,11 +467,7 @@ pub(super) fn move_folder_item(app: &mut LightcraftApp, ui: &mut egui::Ui, path:
     if let crate::pick::Picked::Now(v) = picked
         && let Some(into) = v.into_iter().next()
     {
-        let said = app.run("folder.move", json!({"path": path, "into": into})).map(|r| crate::pick::answered_message("folder.move", &r));
-        match said {
-            Ok(Some(text)) | Err(text) => app.toast(ui.ctx(), text),
-            Ok(None) => {}
-        }
+        move_folder_to(app, ui.ctx(), path, &into);
     }
 }
 
@@ -478,6 +536,7 @@ fn folder_menu_for_library(app: &mut LightcraftApp, ui: &mut egui::Ui, n: &Folde
     reveal_item(app, ui, path);
     folder_label_menu(app, ui, n);
     locate_missing_item(app, ui, n);
+    find_missing_here_item(app, ui, path, true);
     synchronize_item(app, ui, n, &label);
     rule(ui);
     if entry("folder", crate::i18n::tr("Remove from Library…"))

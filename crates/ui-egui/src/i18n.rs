@@ -339,9 +339,37 @@ pub fn tr(source: &str) -> &str {
     tr_in(language(), source)
 }
 
+/// Develop presets' own wording, for a language that words them differently from the other kinds
+/// of preset (export, filter, curve…) a message is shared with.
+pub const DEVELOP_PRESETS_CONTEXT: &str = "develop presets";
+/// The filter bar's filter presets, where "Presets" alone reads as the develop presets.
+pub const FILTER_BAR_CONTEXT: &str = "filter bar";
+/// The rename dialog's template presets, where "Presets" alone reads as the develop presets.
+pub const RENAME_DIALOG_CONTEXT: &str = "rename dialog";
+/// The context of the Convert Negative panel's labels, its sliders and choices: "Fade" there is a
+/// faded look, not a slideshow's transition, and "Print" a print film's colour, not printing.
+pub const NEGATIVE_CONTEXT: &str = "convert negative";
+/// Every context a catalog may key an entry by ([`tr_ctx`]); the tests check each entry's message.
+#[cfg(test)]
+const CONTEXTS: [&str; 5] = [BOOL_CONTEXT, DEVELOP_PRESETS_CONTEXT, FILTER_BAR_CONTEXT, RENAME_DIALOG_CONTEXT, NEGATIVE_CONTEXT];
+
 /// [`tr`] for a message whose translation depends on where it appears: a catalog entry keyed
 /// `"<context>|<source>"` wins, else the plain message. A language adds the contextual entry only
 /// where its shared translation reads wrongly there (Japanese はい / いいえ as a rule's value).
+pub fn tr_ctx<'a>(context: &str, source: &'a str) -> &'a str {
+    tr_ctx_in(language(), context, source)
+}
+
+/// A UI command's label from the command tables, in the context its command gives it: the File
+/// menu's "Export Presets…" exports develop presets, the curve panel's and the Effect menu's
+/// their own kind. Wherever a command's label is shown (menus, Keyboard Shortcuts).
+pub fn command_label<'a>(id: &str, label: &'a str) -> &'a str {
+    match id {
+        "file.exportPresets" => tr_ctx(DEVELOP_PRESETS_CONTEXT, label),
+        _ => tr(label),
+    }
+}
+
 fn tr_ctx_in<'a>(language: Locale, context: &str, source: &'a str) -> &'a str {
     match language.catalog().get(&format!("{context}|{source}")) {
         Some(translation) => translation.as_str(),
@@ -662,19 +690,6 @@ pub fn bool_text(b: bool) -> &'static str {
 
 /// The context of a smart-album yes/no value ([`tr_ctx_in`]).
 const BOOL_CONTEXT: &str = "smart album value";
-
-/// The context of the Convert Negative panel's labels, its sliders and choices: "Fade" there is a
-/// faded look, not a slideshow's transition, and "Print" a print film's colour, not printing.
-pub const NEGATIVE_CONTEXT: &str = "convert negative";
-
-/// Every context a catalog's `"<context>|<source>"` key may name (the tests check each entry).
-#[cfg(test)]
-const CONTEXTS: [&str; 2] = [BOOL_CONTEXT, NEGATIVE_CONTEXT];
-
-/// [`tr`] for a label whose translation depends on where it appears ([`tr_ctx_in`]).
-pub fn tr_ctx<'a>(context: &str, source: &'a str) -> &'a str {
-    tr_ctx_in(language(), context, source)
-}
 
 fn bool_text_in(language: Locale, b: bool) -> &'static str {
     tr_ctx_in(language, BOOL_CONTEXT, lightcraft_catalog::rules::bool_label(b))

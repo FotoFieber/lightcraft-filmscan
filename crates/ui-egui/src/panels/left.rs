@@ -29,6 +29,9 @@ pub(crate) use albums::{SIDEBAR_ALBUMS, albums_rows};
 pub use albums::{album_drag_feedback, auto_scroll_speed};
 pub(crate) use dates::browse_all_photos;
 use dates::date_rows;
+pub(crate) use folders::folder_moved_message;
+#[cfg(test)]
+pub(crate) use folders::move_folder_to;
 pub(crate) use folders::{created_text, folder_row_of, keep_selection_visible, move_photos, moved_text};
 use folders::{folder_rows, reveal_chosen};
 use keywords::keyword_rows;
@@ -38,9 +41,8 @@ pub(crate) use rows::disclosure_name;
 #[cfg(test)]
 pub(crate) use rows::{INDENT_STEP, MIN_INDENT_STEP, indent_step, step_for};
 use rows::{LIBFOLDER_REVEALED, SCROLL_TO_ROW, SideEvent, SideRow, SideSpec, content_width, set_tree_open, settle_layout, side_list};
-pub(crate) use sections::PlacedSection;
-pub(crate) use sections::adopt_drags;
 pub use sections::section_drag_feedback;
+pub(crate) use sections::{PlacedSection, adopt_drags, with_visible_right};
 
 /// Where the sidebar's visible part ends this frame (its inner right edge while the sidebar
 /// scrolls sideways): the tests read it to say what "at the edge" means.
