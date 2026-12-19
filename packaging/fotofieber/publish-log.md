@@ -2,6 +2,31 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-19: release preparation 0.23.0+filmscan.3 (upstream main of 2026-12-19)
+
+- Upstream: no new release (v0.23.0 newest). `main` merged up to `e82e71c5` (574 commits after the last merge,
+  `1fa8a0d4`; merge `022ecca7b`, version `7aeecb837`). The catalog format went from 20 to 23 on upstream's side
+  (missing-metadata filters, the start step); a library opened once cannot be opened by an older version, the old
+  catalog is kept as `catalog.snap.v20-<seq>`.
+- Ours on top: lens profile list order (PR #6151) and a remembered hand choice for lenses a file names only by
+  specification (PR #6176, with the fixes for its review and the dropdown showing the remembered profile). Both PRs
+  are open on storytold/lightcraft; the fork carries the same commits.
+- Conflicts of the merge (14 files): `Cargo.lock` from upstream, `cmd/negative.rs` (upstream's `Reading::apply`, with
+  the roll reset put back and the Film Scan label), `lib.rs` (`develop_op_with` refuses videos first), `detail.rs`
+  (upstream's `Wipe` with our video card), `filmstrip.rs`, `updates_ui.rs`, and `film_scan_feed.rs` ported to
+  upstream's `DialogHost` / `UpdatePromptDialog`. No doubled code found.
+- `test.sh` on the merge: passed apart from the 17 known failures. New in the list:
+  `olympus_samsung_corpus::compressed_olympus_bodies_are_unsupported_with_embedded_previews` (`crates/raw` is identical
+  to `main`; the new craft-libs pin decodes the corpus file the test expects to be refused). The bug-report tests
+  expect this repository's issue URL (`UPDATE_APP.repo`).
+- Migration checked on a copy of the maintainer's library (91191 photos, 7 albums), then in use with the real one.
+- Local Linux build installed as `lightcraft-cn` (previous: `.pre-merge1219.bak`); backups of the library and of the
+  settings folder were made before the first start.
+- Tried by the maintainer: the local Linux build with the real library. The attached macOS and Windows ZIPs were not
+  tried by hand, and no Windows VM build was made this time.
+- Packages built from `7aeecb837`: `.deb` SHA256 `b11e4ba4ca63807c00d2c1f4445c04701ed9f3ecbd42234601efd6d491d76d4b`.
+- Screenshots are those of 2026-12-04.
+
 ## 2026-12-18: release preparation 0.23.0+filmscan.2 (upstream main of 2026-12-17)
 
 - Upstream: no new release (v0.23.0 newest). `main` merged up to `1fa8a0d4` (609 commits after the last merge,
