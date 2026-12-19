@@ -12,9 +12,10 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft_update::dialog::{StartupPrompt, StartupPromptResponse};
+use craft::ui::dialog::{DialogHost, DialogResult};
 use craft_update::http::Fetched;
 use craft_update::self_update::current_version;
+use craft_update::stack_dialogs::{UpdateChoice, UpdatePromptDialog};
 use craft_update::updater::CheckSource;
 use craft_update::{Http, Release, Version, is_newer, parse_github_release_list, parse_version};
 use serde_json::Value;
@@ -26,7 +27,10 @@ use crate::UPDATE_APP;
 pub(crate) struct Offer {
     /// Filled on the check's thread, taken by the next frame.
     found: Arc<Mutex<Option<Release>>>,
-    prompt: Option<StartupPrompt>,
+    /// Holds only the prompt of this offer: the updater's own host takes every prompt it finds.
+    host: DialogHost,
+    /// The release page of the release on offer, while its prompt is open.
+    page: Option<String>,
 }
 
 impl Offer {
@@ -43,23 +47,23 @@ impl Offer {
     }
 
     pub(crate) fn is_open(&self) -> bool {
-        self.prompt.is_some()
+        self.page.is_some()
     }
 
     /// Draws the prompt while a release is on offer. Returns the page to open once the user
     /// chose Download.
     pub(crate) fn show(&mut self, ctx: &egui::Context) -> Option<String> {
         if let Some(release) = self.found.lock().unwrap_or_else(PoisonError::into_inner).take() {
-            self.prompt = Some(StartupPrompt::with_self_update(&UPDATE_APP, release, running_version(), false));
+            self.page = Some(release.html_url.clone());
+            let mut prompt = UpdatePromptDialog::new(release, running_version(), false);
+            prompt.set_app(&UPDATE_APP);
+            self.host.open(prompt);
         }
-        let prompt = self.prompt.as_mut()?;
-        let response = prompt.show(ctx);
-        if matches!(response, StartupPromptResponse::Pending) {
-            return None;
-        }
-        let page = prompt.release.html_url.clone();
-        self.prompt = None;
-        matches!(response, StartupPromptResponse::Download).then(|| {
+        self.page.as_ref()?;
+        crate::dialogs::host_ui(ctx, egui::Id::unique("lightcraft.updates.offer"), |ui| self.host.run(ui));
+        let result = self.host.take::<UpdatePromptDialog>()?;
+        let page = self.page.take()?;
+        matches!(result, DialogResult::Ok(UpdateChoice::Download)).then(|| {
             // Only ever a page of this fork, whatever the answer from GitHub named.
             if page.starts_with(&format!("https://github.com/{}/", UPDATE_APP.repo)) { page } else { UPDATE_APP.releases_url() }
         })
@@ -140,6 +144,7 @@ mod tests {
             assert_eq!(offer.show(ui.ctx()), None);
         });
         output.textures_delta.clear();
-        assert!(offer.prompt.as_ref().is_some_and(|prompt| !prompt.is_self_updating));
+        assert!(offer.is_open(), "the found release is on offer");
+        assert!(offer.host.get_mut::<UpdatePromptDialog>().is_some(), "in a prompt of its own");
     }
 }

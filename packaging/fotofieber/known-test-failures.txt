@@ -18,3 +18,4 @@ coverage_sweep_corpus::coverage_sweep_sensor_decodes_are_pinned no upstream issu
 tests::filmstrip::filmstrip_stack_badge_expands_and_collapses_the_stack no upstream issue found 2026-12-12 (flaky on origin/main too: failed 3 of 25 runs of the filmstrip tests)
 camera_preview::tests::corpus_a7cr_codings_get_a_camera_look no upstream issue found 2026-12-14 (fails on clean origin/main aa58e078)
 camera_preview::tests::corpus_rw2_with_an_in_camera_crop_gets_a_camera_look no upstream issue found 2026-12-14 (fails on clean origin/main aa58e078)
+olympus_samsung_corpus::compressed_olympus_bodies_are_unsupported_with_embedded_previews no upstream issue found 2026-12-19 (crates/raw is identical to origin/main e82e71c5f; with the corpus ORF files the decode now succeeds after the craft-libs ef61dfcc pin, the test still expects the withdrawn decoder)
