@@ -88,6 +88,8 @@ impl Reading {
     fn apply(self, s: &mut Session, id: PhotoId, mut d: DevelopSettings, c: &str, label: &str) -> Result<Value> {
         if let Self::Measured(m) = self {
             d.negative.measured = Some(m);
+            // measured on its own, out of any roll it was in
+            d.negative.roll = None;
         }
         let mut out = state(&d.negative, c)?;
         s.set_develop(id, d, label)?;

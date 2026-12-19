@@ -589,7 +589,9 @@ mod tests {
         let opts = ReportOptions { what: "Export hangs".into(), ..Default::default() };
         let issue = issue_with(&rows(), &opts, Some(&log(&tail)), true, &|t: &str| t.to_string());
         assert!(issue.url.len() <= MAX_URL, "{}", issue.url.len());
-        assert!(issue.url.starts_with("https://github.com/storytold/lightcraft/issues/new?title=Bug%3A%20Export%20hangs&body="), "{}", issue.url);
+        // (Film Scan reports to its own repository, the one its updater reads)
+        let repo = crate::UPDATE_APP.repo;
+        assert!(issue.url.starts_with(&format!("https://github.com/{repo}/issues/new?title=Bug%3A%20Export%20hangs&body=")), "{}", issue.url);
         // the newest lines are kept, the oldest dropped
         assert!(issue.body.contains(&format!("{:03} ", EXCERPT_LINES - 1)) && !issue.body.contains("000 "), "{}", issue.body);
         assert!(issue.body.contains("lightcraft-report-"));
