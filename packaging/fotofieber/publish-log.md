@@ -15,8 +15,8 @@ One entry per release, check or study, newest first. The procedure is in [publis
   #6188, #6209.
 - Overlap with ours: upstream has `crop.toFilmFrame` and `develop.negativeRoll`; ours adds Zap! (`negative_zap.rs`,
   `negative_frame.rs`: frame, straightening, crop and film base in one step) and its roll pooling on top of upstream's
-  `negative_task` / measurement. Zap! stays the reason for the fork: 142/182/206 of 368 crops within 1/2/4 % against
-  23/39/60 for Crop to Frame (2026-12-15), 76 within 4 % on upstream's own table. Nothing of ours became redundant
+  `negative_task` / measurement. Zap! stays the reason for the fork: 143/183/209 of 368 crops within 1/2/4 % against
+  16/34/76 for Crop to Frame at `25ce67f7` (the head now in `main`; measured 2026-12-17/18). Nothing of ours became redundant
   yet; the early-taken #5624 and #5661 are in `main`, and no doubled code was found (the merge compiles without
   duplicates).
 - Integrated PRs of others, still open and carried only by the fork: #2822 video import (head `99828e02a`,
