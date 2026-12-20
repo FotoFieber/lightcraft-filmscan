@@ -84,6 +84,7 @@ mod task_queue;
 mod tracklog;
 mod vectorscope;
 mod view_follow;
+mod view_reconcile;
 mod waveform;
 pub(super) mod xmp;
 
