@@ -89,6 +89,15 @@ fn made_with_choices(p: &Photo, checked: &str) -> bool {
     with_choices && stamped == crate::lens_profiles::stamp_parts(checked).0 && p.lens_checked != checked
 }
 
+/// Whether the read file's profile is a partial one that a choice remembered by hand ([`crate::lens_memory`]) for its
+/// camera and lens specification may have given: the file names its lens only by specification, a choice is
+/// remembered for it, and the profile has warp or shading but not both.
+fn from_choice(info: &crate::media::ProbeInfo) -> bool {
+    info.lens_by_spec
+        && info.embedded_lens.is_some_and(|l| l.source == LensSource::Database && l.warp.is_some() != l.vignette.is_some())
+        && crate::lens_memory::LensKey::spec(&info.meta.camera, &info.meta.lens).is_some_and(|key| crate::lens_memory::get(&key).is_some())
+}
+
 /// A name match can rule out a second correction without opening the raw. The fit itself depends on the shot.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Coverage {
@@ -257,8 +266,10 @@ pub fn apply(s: &mut Session, results: Vec<(Missing, std::result::Result<ProbeIn
             if p.library_file() != Some(item.path.as_str()) {
                 continue;
             }
-            let checked =
-                if (incomplete || info.embedded_lens.is_none()) && info.preview_only.is_none() && !stale { item.checked.as_str() } else { "" };
+            // (a partial profile a remembered choice gave is stamped too, with the choices in the stamp: forgetting them
+            // must leave it as it is, [`made_with_choices`], where a stamp-less partial profile is completed by name)
+            let unfinished = incomplete || info.embedded_lens.is_none() || from_choice(&info);
+            let checked = if unfinished && info.preview_only.is_none() && !stale { item.checked.as_str() } else { "" };
             if p.lens_checked != checked {
                 ops.push(Op::SetLensChecked { id, checked: checked.to_string() });
             }

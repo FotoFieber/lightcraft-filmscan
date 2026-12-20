@@ -107,17 +107,21 @@ pub fn to_look_up(session: &lightcraft_engine::Session, id: lightcraft_catalog::
     out
 }
 
-/// What a lookup's results belong to: the library, the lens database in use and how often its files were replaced.
-/// Results for another key are stale.
-pub(crate) fn lookup_key(app: &LightcraftApp) -> (u64, u64, u64) {
-    (app.session.library_generation(), lens_profiles::generation(), lens_profiles::replacements())
+/// What a lookup's results belong to: the library, the lens database in use, how often its files were replaced and how
+/// many choices were remembered. Results for another key are stale.
+pub(crate) type LookupKey = (u64, u64, u64, u64);
+
+pub(crate) fn lookup_key(app: &LightcraftApp) -> LookupKey {
+    (app.session.library_generation(), lens_profiles::generation(), lens_profiles::replacements(), lens_profiles::choices_added())
 }
 
 /// Whether this lookup also reads the photos that have a database profile or no lens name
 /// ([`lens_refresh::missing`]'s `again`): only when the database's files were replaced since the last lookup, not at
-/// every start or library switch.
-pub(crate) fn look_up_again(last: Option<(u64, u64, u64)>, key: (u64, u64, u64)) -> bool {
-    last.map_or(key.2 > 0, |last| last.2 != key.2)
+/// every start or library switch, or when a choice was remembered ([`lens_profiles::replaced_by_choices`]) and not
+/// forgotten again before the lookup could start: a Choose and a Forget while a lookup ran leave the profiles the
+/// choice gave as they are.
+pub(crate) fn look_up_again(last: Option<LookupKey>, key: LookupKey, remembered: bool) -> bool {
+    last.map_or(key.2 > 0, |last| last.2 != key.2 || (last.3 != key.3 && remembered))
 }
 
 /// Look the library's raws up again when the database changed, the library changed, or photos asked for it.
@@ -133,7 +137,7 @@ fn refresh(app: &mut LightcraftApp) {
         return;
     }
     let ids = (app.ui.lens_refreshed == Some(key)).then_some(asked);
-    let again = ids.is_none() && look_up_again(app.ui.lens_refreshed, key);
+    let again = ids.is_none() && look_up_again(app.ui.lens_refreshed, key, lightcraft_engine::lens_memory::len() > 0);
     app.ui.lens_refreshed = Some(key);
     let Some(probe) = recheck::file_probe(&app.session) else { return };
     let Some(db) = lens_profiles::database() else { return };
