@@ -80,6 +80,15 @@ fn partial(p: &Photo) -> bool {
     p.embedded_lens.as_deref().is_some_and(|l| l.source == LensSource::Database && l.warp.is_some() != l.vignette.is_some())
 }
 
+/// Whether the photo's profile may be one a person chose by hand ([`crate::lens_memory`]): its last lens lookup was
+/// stamped while choices were remembered, and the choices (not the database) are what differs from `checked` now.
+/// Forgetting the choices must leave such a profile as it is, even a partial one, so a sweep doesn't complete it with
+/// the profile the database would give by name.
+fn made_with_choices(p: &Photo, checked: &str) -> bool {
+    let (stamped, with_choices) = crate::lens_profiles::stamp_parts(&p.lens_checked);
+    with_choices && stamped == crate::lens_profiles::stamp_parts(checked).0 && p.lens_checked != checked
+}
+
 /// A name match can rule out a second correction without opening the raw. The fit itself depends on the shot.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Coverage {
@@ -157,7 +166,7 @@ pub(crate) fn missing_with(
             match &p.embedded_lens {
                 None => (lens.is_empty() && again) || candidate() != Coverage::Unknown,
                 Some(l) if again => l.source == LensSource::Database,
-                Some(_) => sweep && partial(p) && candidate() == Coverage::WarpAndVignette,
+                Some(_) => sweep && partial(p) && !made_with_choices(p, checked) && candidate() == Coverage::WarpAndVignette,
             }
         })
         .filter_map(|p| {
