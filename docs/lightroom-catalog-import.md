@@ -64,7 +64,9 @@ Original files are referenced in place. Ratings, picks/rejects, color labels, XM
 hierarchical keywords, regular collections/collection sets, virtual copies and mapped develop
 settings are imported. An image's caption is taken from Lightroom's own IPTC table
 (`AgLibraryIPTC`) when it has one there, since the XMP packet Lightroom caches for the image can
-lack it (issue #4043).
+lack it (issue #4043). A colour label keeps its colour when the catalog was made in a German, French, Spanish
+or Italian Lightroom, whose default label set names the colours in that language (`Rot`, `Rouge`, `Roja`,
+`Rossa`); XMP sidecars with these names are read the same way.
 Missing originals remain catalogued for relinking, count as added records and are reported
 separately from failures reading files that are present. Known-missing originals are not probed
 again. Previously browsed Local records join All Photos even when their originals are offline;
@@ -129,7 +131,11 @@ importing: metadata checks detect ordinary concurrent changes, but are not SQLit
 The in-tree, read-only Rust SQLite B-tree reader follows SQLite's public file-format
 specification; it introduces no dependency or C runtime.
 Optional history, keyword and collection tables that exceed limits are skipped with warnings;
-required photo tables still report errors. Unrelated unsupported schemas are ignored. A needed
+required photo tables still report errors. A develop settings, metadata, keyword, history, snapshot or
+collection member record whose `image` is not a whole number (missing, NULL, text, a fraction or outside the 64-bit integer range)
+belongs to no photo: it is left out, with one warning per table; a collection member stays in the
+recovery archive but joins no album. A record whose `image` is a whole number naming no photo in
+the catalog is still dropped without a warning. Unrelated unsupported schemas are ignored. A needed
 WITHOUT ROWID or virtual table produces an explicit error, handled as a warning when optional.
 
 Develop settings reuse the existing XMP/preset mapper. A photo Lightroom marks untouched
@@ -208,7 +214,12 @@ only when they are on this computer or on the network share the catalog itself i
 an absolute path is not looked at: the import lists it as missing with a warning and leaves the
 photo and its virtual copies out of the library. To import originals on a share, open the catalog
 from that share. A path that is not a path on this computer (a Windows drive path read on macOS or
-Linux) is not looked at either and stays catalogued as missing.
+Linux) is not looked at either and stays catalogued as missing. After the import, Settings ▸ General ▸
+Missing photos (on by default) looks for it on this computer's drives: its path below the drive
+letter, under each mount (`file.findMissingOnOtherDrives`), relinked only on proof that the file is
+that photo. The catalog records neither a file size nor a content fingerprint for an original the
+import could not read, so there is nothing to prove it with: the file found is only reported, as not
+confirmed, for the user to check with Locate, and is never relinked by itself.
 
 ## Online-only originals
 
