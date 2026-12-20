@@ -1502,6 +1502,8 @@ fn app_messages() -> std::collections::BTreeSet<String> {
         labels.extend([FORMAT_LABEL, METHOD_LABEL, CROPPED_FROM_HOLDER, CROPPED_FROM_PICTURE]);
         labels.extend(FORMATS.iter().chain(METHODS.iter()).map(|(_, label)| *label).filter(|label| !label.chars().any(|c| c.is_ascii_digit())));
     }
+    // the Convert Negative panel's Look names come from a table (`LOOKS`), through the panel's own `tr`
+    labels.push("Print");
     // the scopes' selected area: its labels and help reach `tr` through a variable
     labels.extend([
         "Done",
