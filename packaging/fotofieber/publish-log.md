@@ -2,6 +2,37 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-20: analysis of upstream and our integrated PRs (no release)
+
+- Upstream: no new release (v0.23.0 newest, last nightly 2026-12-17). `main` merged up to `91315ff4c` (51 commits after
+  the last merge; merge `62f185c30`). Conflicts: `cmd/develop.rs` (upstream moved Paste / Paste from Previous into
+  `Session::paste_settings`; the video check `require_developable` is put in front of both calls) and `docs/whats-new.md`.
+  Catalog format unchanged by this merge.
+- Convert Negative is now complete upstream: #2490, #5617 (2/4), #5661 (3/4), #5685 (4/4), #5775, #5777, #5783 (panel
+  controls), #5786 (Crop to Frame), #5787 (convert, sync and measure a roll), #5901 (measure on import), #5920 and #5624.
+  Our series copies #3985-#3987 are closed. Still open upstream: #5782 (auto white balance after #5901), #5924 (film
+  defects), issue #6104 (Crop to Frame on real camera scans: most get no or a wrong crop; our per-scan numbers are on it),
+  #6188, #6209.
+- Overlap with ours: upstream has `crop.toFilmFrame` and `develop.negativeRoll`; ours adds Zap! (`negative_zap.rs`,
+  `negative_frame.rs`: frame, straightening, crop and film base in one step) and its roll pooling on top of upstream's
+  `negative_task` / measurement. Zap! stays the reason for the fork: 142/182/206 of 368 crops within 1/2/4 % against
+  23/39/60 for Crop to Frame (2026-12-15), 76 within 4 % on upstream's own table. Nothing of ours became redundant
+  yet; the early-taken #5624 and #5661 are in `main`, and no doubled code was found (the merge compiles without
+  duplicates).
+- Integrated PRs of others, still open and carried only by the fork: #2822 video import (head `99828e02a`,
+  CHANGES_REQUESTED, last activity 2026-12-16) with #4121 Remove Location (`a014c252c`, CHANGES_REQUESTED), and #4034
+  import review remembers copy choices (`06719278c`, open) with our own additions (a gone folder stays remembered, Copy
+  as DNG). Catalog VERSION is the same as upstream's, so a fork library still opens upstream.
+- Our own PRs: #6151 (lens list order, head `e0155dae0`) and #6176 (remembered lens choice, head `216ad7be1`), both open,
+  CHANGES_REQUESTED, MERGEABLE after the rebase, CI of 2026-12-20 not finished at the time of writing. The reviewer's
+  points (focal length from alias names; locked, latest-state writes; a failed Forget reported; smart-preview key
+  includes the choices; picker; partial profile after Forget; Settings scroll test) are fixed on the PR branches and
+  the same commits are in `filmscan` (`e299530e9`, `132a68e5f`). #4504 (Pillow 13) is merged.
+- Fork: `filmscan` holds both lens PRs; the fork's `main` is behind upstream and is synced before each push.
+- Risks: `paste_settings` is new upstream code the video check had to be added to; its Sync path still uses our
+  `paste_ops`. Two new Settings rows (ours) made a fixed-distance Settings scroll test fail on both the fork and the PR
+  branch; the test now scrolls until the fields are visible.
+
 ## 2026-12-19: release preparation 0.23.0+filmscan.3 (upstream main of 2026-12-19)
 
 - Upstream: no new release (v0.23.0 newest). `main` merged up to `e82e71c5` (574 commits after the last merge,
