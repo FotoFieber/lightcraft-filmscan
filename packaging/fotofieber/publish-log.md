@@ -2,6 +2,29 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-21: merge of upstream main `11dbd34bc` (no release)
+
+- Upstream: still no new release (v0.23.0). 232 commits after the last merge. Catalog format is now 26 (Custom Order);
+  ours had been 25, so the merge takes upstream's. Lens work moved a lot (#5691 and follow-ups: retry and resume of
+  unfinished lens database replacements, relinks, virtual copies); Lens Blur on the GPU (#6332); type roles and spacing
+  tokens; Constrain Crop command; Custom Order.
+- Convert Negative: nothing new merged. Open: #5782 and #5924 (both CHANGES_REQUESTED, active 12-20), issues #6104,
+  #6188, #6209 unchanged.
+- Conflicts (13 files, 22 hunks). `lens_refresh.rs` is upstream's file with our remembered choices put on top again
+  (`made_with_choices`, `from_choice`, `remembered_in`, now reading the miss part of upstream's pending stamp);
+  `lib.rs` takes upstream's `Option<bool>` carry and keeps our video refusal; `prepare.rs` and the CLI render take
+  upstream's `limit_quality` (the CLI reads it from the export result's `quality`); `detail.rs` moves our film-base
+  `uncropped` into `WindowScope::crop_tool`; `negative.rs`, `compare.rs`, `grid.rs` keep our code on upstream's type
+  roles; the import scan keeps `destination_missing` next to `inaccessible`.
+- Tests: fmt, clippy, heif, parity, layers, assets, roots, wasm pass. Engine tests: only the known corpus failures
+  (raw CR3/RW2 decodes, three `camera_preview`/`files` corpus tests, the xtask version-string test). Two flaky tests
+  (`a_replacement_reaches_copies...`, `smart_previews_keep...`) read the lens stamp while another test changed the
+  remembered choices; they and the lens tests that came with upstream's replacement queue now take `TEST_LOCK`.
+  `test.sh` was not run.
+- Our PRs #6151 (CI fail on test shard 1 after the last push, log not readable) and #6176 (conflicts with main in
+  `lens_refresh.rs` and `lens_db.rs`) still need the same resolution on their branches; #2822, #4121 and #4034 are
+  unchanged and conflict with main.
+
 ## 2026-12-20: analysis of upstream and our integrated PRs (no release)
 
 - Upstream: no new release (v0.23.0 newest, last nightly 2026-12-17). `main` merged up to `91315ff4c` (51 commits after
