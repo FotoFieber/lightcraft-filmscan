@@ -7,6 +7,7 @@
 //! mid-tone tints, roll-offs). The sliders are develop controls (`negative.*`); everything else,
 //! the measurement border included, goes through `develop.negative`.
 
+use craft::theme::TypeRole;
 use egui::{Color32, Sense, vec2};
 use lightcraft_catalog::PhotoId;
 use lightcraft_pipeline::negative::film::PRESETS;
@@ -164,8 +165,9 @@ fn pick(ui: &mut egui::Ui, key: &str, label: &str, tip: Option<&str>, current: &
 /// fits there, else below it over the whole width, so no entry is ever cut short.
 fn row<R>(ui: &mut egui::Ui, label: &str, entries: &[(&str, String)], add: impl FnOnce(&mut egui::Ui, f32) -> R) -> R {
     let t = Tokens::get(ui.ctx());
-    let text = |s: &str| egui::RichText::new(s).font(t.font(13.0)).color(t.text_dim);
-    let longest = entries.iter().map(|(_, e)| ui.painter().layout_no_wrap(e.clone(), t.font(13.0), t.text_label).size().x).fold(0.0_f32, f32::max);
+    let font = Tokens::role(ui, TypeRole::Body);
+    let text = |s: &str| egui::RichText::new(s).font(font.clone()).color(t.text_dim);
+    let longest = entries.iter().map(|(_, e)| ui.painter().layout_no_wrap(e.clone(), font.clone(), t.text_label).size().x).fold(0.0_f32, f32::max);
     // the room the dropdown's padding and chevron take beside its text
     if ui.available_width() - LABEL_W - ui.spacing().item_spacing.x < longest + 36.0 {
         ui.label(text(label));
@@ -210,7 +212,7 @@ fn picker_row(app: &mut LightcraftApp, ui: &mut egui::Ui, tool: &str, label: &st
     let t = Tokens::get(ui.ctx());
     padded(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(tr(label)).font(t.font(13.0)).color(t.text_dim));
+            ui.label(egui::RichText::new(tr(label)).font(Tokens::role(ui, TypeRole::Body)).color(t.text_dim));
             let (r, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
             // (the swatch is painted: its node carries the name and the colour's numbers)
             let name = tr(if tool == "negBase" { "Film Base color" } else { "Gray Point color" });
@@ -233,7 +235,7 @@ fn picker_row(app: &mut LightcraftApp, ui: &mut egui::Ui, tool: &str, label: &st
                 }
                 None => {
                     ui.painter().rect_stroke(r, 4.0, egui::Stroke::new(1.0, t.text_dim), egui::StrokeKind::Inside);
-                    ui.label(egui::RichText::new(tr(fallback)).font(t.font(12.0)).color(t.text_dim));
+                    ui.label(egui::RichText::new(tr(fallback)).font(Tokens::role(ui, TypeRole::Label)).color(t.text_dim));
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -409,7 +411,7 @@ fn frame_options(app: &mut LightcraftApp, ui: &mut egui::Ui) {
         let items: Vec<(&str, &str, &str)> = options.iter().map(|(v, name)| (*v, *name, *v)).collect();
         padded(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(crate::i18n::tr(label)).font(t.font(13.0)).color(t.text_dim));
+                ui.label(egui::RichText::new(crate::i18n::tr(label)).font(Tokens::role(ui, TypeRole::Body)).color(t.text_dim));
                 if let Some(value) = crate::widgets::menu_dropdown(ui, key, label, "", &items, &current) {
                     let slot = if key == "negative-frameFormat" { &mut app.ui.settings.film_format } else { &mut app.ui.settings.frame_method };
                     *slot = value.to_string();
@@ -589,7 +591,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
                 "Zap! finds the frame, straightens and crops to it and picks the film base. Otherwise the film base and levels are measured inside the crop, {} % in from each edge: crop to the frame and measure again if the holder or the border shows.",
                format!("{}", (n.measure_border * 1e8).round() / 1e6)
             ))
-            .font(t.font(12.0))
+            .font(Tokens::role(ui, TypeRole::Label))
             .color(t.text_dim),
         );
     });
