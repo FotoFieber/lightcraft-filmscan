@@ -21,8 +21,14 @@ One entry per release, check or study, newest first. The procedure is in [publis
   macOS ZIPs from GitHub were not tried by hand and what the Mac VM covered.
 - Published with `publish.sh v0.23.0`: 12 assets (.deb, macOS app and CLI ZIPs, Windows ZIP, SHA256SUMS, diff, patch
   series, 5 screenshots from 2026-12-04).
-- Open: #6151 and #6176 still CHANGES_REQUESTED; the Mac test on a real runner can be run against the published tag
-  with `-f tag=v0.23.0-filmscan.4`.
+- Mac test on GitHub, after publishing: run 50832007483 (`macos-15`, against the published tag) again got no runner.
+  Run 50835716167 with `-f runner=macos-15-intel -f tests=false` worked and was green (macOS 15.8.3, x86_64): signature,
+  both architectures, bundle id, CLI, Zap! and export, app driven over the control port, own folders; Metal was there
+  (Apple Paravirtual device, a virtual GPU). Exports match Linux: CPU identical, GPU at most 1 level off (0.000 % of the
+  pixels over 4 levels). Gatekeeper rejects the app (expected). Not covered: Apple silicon, a real Mac GPU, the Rust tests
+  (off), hand tests. The release notes were updated with this (`gh release edit`).
+- Open: #6151 and #6176 still CHANGES_REQUESTED. For the next Mac test use `macos-15-intel` with `tests=false` when
+  `macos-15` gets no runner.
 
 ## 2026-12-21 (later): merge of upstream main `a8e39db02` (no release)
 
