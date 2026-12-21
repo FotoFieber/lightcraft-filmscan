@@ -2,6 +2,17 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-21 (later): merge of upstream main `a8e39db02` (no release)
+
+- 9 more upstream merges since `11dbd34bc`: DNG import with verified outputs and Restore (#5557, catalog format 27 now),
+  Process V20 camera chroma (#3865), #4743. Fork `main` was fast-forwarded to `a8e39db02`.
+- Conflicts: `safe_file.rs` (our checked temp-file replace now on upstream's `write_temp`, which also returns the
+  handle) and `cmd/convert.rs` (our unused `size_op` dropped, upstream replaced that code). One upstream test fixture
+  needed our `duration` field on `Op::SetContent`.
+- `test.sh` (full corpus, no SAM 3) on `7dc02b42a`: passed apart from the 17 known failures; 21 tests skipped their
+  checks. The filmstrip stack badge test passed again; still listed as known.
+- Catalog: format 27 is upstream's; a library opened by this build is upgraded and older builds can't open it.
+
 ## 2026-12-21: merge of upstream main `11dbd34bc` (no release)
 
 - Upstream: still no new release (v0.23.0). 232 commits after the last merge. Catalog format is now 26 (Custom Order);
