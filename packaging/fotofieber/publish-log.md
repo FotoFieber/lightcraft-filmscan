@@ -20,10 +20,13 @@ One entry per release, check or study, newest first. The procedure is in [publis
   (raw CR3/RW2 decodes, three `camera_preview`/`files` corpus tests, the xtask version-string test). Two flaky tests
   (`a_replacement_reaches_copies...`, `smart_previews_keep...`) read the lens stamp while another test changed the
   remembered choices; they and the lens tests that came with upstream's replacement queue now take `TEST_LOCK`.
-  `test.sh` was not run.
-- Our PRs #6151 (CI fail on test shard 1 after the last push, log not readable) and #6176 (conflicts with main in
-  `lens_refresh.rs` and `lens_db.rs`) still need the same resolution on their branches; #2822, #4121 and #4034 are
-  unchanged and conflict with main.
+- `test.sh` (full corpus, no SAM 3) on `871d21976`: passed apart from the 17 known failures; 21 tests skipped their
+  checks (SAM 3 10, corpus 3, system 3, HEIF 2, fonts 2, GPU 1). No new failure. `tests::filmstrip::filmstrip_stack_badge_expands_and_collapses_the_stack`
+  is in the known list but passed this time; left in until it passes again.
+- Our PRs #6151 and #6176 are rebased onto `11dbd34bc` and pushed (heads `bbb6e58a8` and `eb7a67792`); CI green on both
+  (Windows leg included on #6176), status comments posted, review still CHANGES_REQUESTED. #6151's earlier shard 1
+  failure was the Settings scroll test; the fix commit from #6176 is on it now. #2822, #4121 and #4034 are unchanged
+  and conflict with main.
 
 ## 2026-12-20: analysis of upstream and our integrated PRs (no release)
 
