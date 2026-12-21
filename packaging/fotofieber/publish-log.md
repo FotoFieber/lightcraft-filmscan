@@ -2,6 +2,28 @@
 
 One entry per release, check or study, newest first. The procedure is in [publish.md](publish.md).
 
+## 2026-12-21 (release): 0.23.0+filmscan.4, published as v0.23.0-filmscan.4
+
+- Built on `bf31249a4`: upstream `main` up to `a8e39db02` (merges of 2026-12-21, catalog format 27) with our lens PRs
+  #6151 and #6176 on top of upstream's new lens refresh, and all fork features (Zap!, video import, Remove Location,
+  import remembers). Still no upstream release after v0.23.0, so the tag is `v0.23.0-filmscan.4`.
+- Tests: `test.sh` (full corpus, no SAM 3) passed apart from the 17 known failures; 21 tests skipped their checks.
+  Linux build and the Windows VM build (`build-windows-vm.sh`, 17 min) were tried by hand, both ok. The Windows ZIP
+  attached to the release is GitHub's, not the VM's, and was not tried.
+- macOS: the GitHub Mac test (`fotofieber-mactest.yml`, runs 50813400067 and 50818389073) never ran: GitHub did not
+  provide a `macos-15` runner and both Mac jobs ended after 15 minutes. Instead the ZIPs were checked on the local
+  macOS 26.7.3 Intel VM (`~/clprj/mactest`, `lightcraft-test.sh --reset --run`): signature, both architectures, bundle id,
+  CLI, Zap! and export on the CPU and the GPU path (no Metal there, so the GPU path fell back to the CPU), app driven
+  over its control port, own settings and library folders; exports identical to Linux (difference 0). Gatekeeper
+  rejects the app (not notarized, expected). Not covered: Metal, Apple silicon, the Rust tests on a Mac, hand tests.
+- Builds: GitHub macOS and Windows build run 50796263959 (macOS x86_64 took 54 min, slower than before).
+- Notes: handwritten "What's new" section (the generated commit list was mostly release tooling); says the Windows and
+  macOS ZIPs from GitHub were not tried by hand and what the Mac VM covered.
+- Published with `publish.sh v0.23.0`: 12 assets (.deb, macOS app and CLI ZIPs, Windows ZIP, SHA256SUMS, diff, patch
+  series, 5 screenshots from 2026-12-04).
+- Open: #6151 and #6176 still CHANGES_REQUESTED; the Mac test on a real runner can be run against the published tag
+  with `-f tag=v0.23.0-filmscan.4`.
+
 ## 2026-12-21 (later): merge of upstream main `a8e39db02` (no release)
 
 - 9 more upstream merges since `11dbd34bc`: DNG import with verified outputs and Restore (#5557, catalog format 27 now),
