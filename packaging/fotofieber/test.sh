@@ -56,8 +56,59 @@ if [ "$offline" = 0 ]; then
     curl -fsSL -o "$yunet" "$yunet_url"
     echo "$yunet_sha  $yunet" | sha256sum --check --status || { rm -f "$yunet"; echo "test.sh: wrong checksum for $yunet_url" >&2; exit 1; }
   fi
+
+  # Test data `cargo xtask corpus` does not fetch: one more CC0 raw (raw.pixls.us) and PngSuite
+  # (free for any use, see PngSuite.LICENSE in the archive).
+  fetch() { # file url sha256
+    echo "$3  $1" | sha256sum --check --status 2>/dev/null && return
+    mkdir -p "$(dirname "$1")"
+    curl -fsSL -o "$1" "$2"
+    echo "$3  $1" | sha256sum --check --status || { rm -f "$1"; echo "test.sh: wrong checksum for $2" >&2; exit 1; }
+  }
+  fetch "$root/corpus/raw/kodak-dcs520c.tif" \
+    'https://raw.pixls.us/getfile.php/2573/nice/Kodak%20-%20DCS520C%20-%2012bit%20%283:2%29.TIF' \
+    d95e983bea9cf13f356e49b0f59629306bc7a51882ff20766c74ccff5f007d69
+  fetch "$root/corpus/downloads/pngsuite.tgz" http://www.schaik.com/pngsuite/PngSuite-2017jul19.tgz \
+    0294b244c95a8342c01b00010cf34abdcabc7c6a34fd0fe1bd963917537bfdc8
+  mkdir -p "$root/corpus/pngsuite"
+  tar -xzf "$root/corpus/downloads/pngsuite.tgz" -C "$root/corpus/pngsuite"
+fi
+
+# corpus/images: the CC0 JPEGs of the pinned ColorChecker set, and copies of one in other formats.
+jpegs="$root/corpus/d750-colorchecker/images"
+if [ -d "$jpegs" ]; then
+  mkdir -p "$root/corpus/images"
+  cp "$jpegs"/*.jpg "$root/corpus/images/"
+  python3 -I - "$jpegs/indoor-lightroom.jpg" "$root/corpus/images" <<'PY' || echo "test.sh: no format variants in corpus/images (needs Pillow)" >&2
+import sys
+from PIL import Image
+
+im = Image.open(sys.argv[1])
+im.thumbnail((1200, 1200))
+out = sys.argv[2] + "/variant-"
+im.save(out + "progressive.jpg", progressive=True)
+im.convert("L").save(out + "gray.jpg")
+im.convert("CMYK").save(out + "cmyk.jpg")
+im.save(out + "rgb.png")
+im.convert("RGBA").save(out + "rgba.png")
+im.convert("L").convert("I;16").save(out + "gray16.png")
+im.save(out + "rgb.tif")
+im.save(out + "lzw.tif", compression="tiff_lzw")
+im.save(out + "deflate.tif", compression="tiff_adobe_deflate")
+im.save(out + "lossy.webp")
+im.save(out + "lossless.webp", lossless=True)
+im.save(out + "still.gif")
+im.save(out + "rgb.bmp")
+PY
 fi
 [ -f "$yunet" ] && export LC_YUNET_MODEL="$yunet"
+# SAM 3 (AI masks) is Meta's gated model: installed once by hand with tools/install-sam3.sh.
+sam3="${LIGHTCRAFT_SAM3_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/lightcraft/models/sam3}"
+if [ -f "$sam3/model.safetensors" ]; then
+  export LIGHTCRAFT_SAM3_DIR="$sam3"
+else
+  echo "test.sh: no SAM 3 in $sam3; its tests will skip" >&2
+fi
 
 logs="$root/target/fotofieber/test"
 mkdir -p "$logs"
@@ -87,6 +138,20 @@ for check in parity layers assets roots wasm; do
   echo "== cargo xtask $check"
   cargo xtask "$check" >"$logs/$check.log" 2>&1 || problems+=("cargo xtask $check")
 done
+
+# ci runs without a memory limit, so this one test skips there; run it inside a limited scope.
+if command -v systemd-run >/dev/null && systemd-run --user --scope -q true 2>/dev/null; then
+  echo "== cgroup memory limit"
+  cargo test -p lightcraft-engine --lib --no-run >"$logs/cgroup.log" 2>&1 || true
+  if ! systemd-run --user --scope -q -p MemoryMax=8G cargo test -p lightcraft-engine --lib \
+    total_ram_honours_the_cgroup_limit -- --nocapture >>"$logs/cgroup.log" 2>&1 ||
+    ! grep -q 'total_ram_honours_the_cgroup_limit \.\.\. ok' "$logs/cgroup.log" ||
+    grep -q 'no cgroup memory limit' "$logs/cgroup.log"; then
+    problems+=("cgroup memory limit test")
+  fi
+else
+  echo "== cgroup memory limit: not run, no systemd user scope"
+fi
 
 echo "== GPU renders match the CPU"
 cargo test -p lightcraft-gpu --test it gpu_matches_cpu >"$logs/gpu.log" 2>&1 || problems+=("gpu_matches_cpu")

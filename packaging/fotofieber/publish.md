@@ -86,14 +86,17 @@ tags or pushes anything.
 5. Run the tests: `packaging/fotofieber/test.sh`, also after every merge of upstream `main`.
    - It completes the test data first (the pinned corpus, about 14 GB the first time, and the YuNet face detector,
      both in the gitignored `corpus/`), then runs `cargo xtask ci`, the checks ci skips after a failure,
-     `gpu_matches_cpu` and Zap! on real scans (`corpus/negatives-london`, only where it exists).
+     the cgroup memory limit test, `gpu_matches_cpu` and Zap! on real scans (`corpus/negatives-london`, only where
+     it exists). It also fetches PngSuite and one Kodak raw, and fills `corpus/images`.
    - Expected failures are listed in [known-test-failures.txt](known-test-failures.txt): our version test and
      upstream's corpus failures. The script lists them and fails only on others. Add a line only after showing the
      failure is not ours, and remove lines it reports as passing.
    - Run nothing else that needs much memory (VMs, a second build or test run): the GPU test
      `running_out_of_device_memory_falls_back_without_stopping_the_gpu` takes most of the system's memory.
    - Note its "Skipped tests" count in the log entry. A higher count than last time means new upstream tests want
-     data we don't fetch. The SAM 3 model is left out on purpose (3.4 GB, Meta's own licence).
+     data we don't fetch. The count includes the two HEIF tests and the cgroup test, which run in steps of
+     their own. The SAM 3 tests need the model (3.4 GB, Meta's own licence, gated): install it once
+     with `tools/install-sam3.sh`; the script uses it when present.
 6. Build: `packaging/fotofieber/build-deb.sh`. For macOS and Windows, push the branch to `fotofieber` (with the
    user's OK) and run `packaging/fotofieber/fetch-builds.sh`. It starts `.github/workflows/fotofieber-build.yml`
    on GitHub's macOS and Windows machines, waits about 40 minutes, and downloads the ZIPs to `dist/fotofieber/`.
