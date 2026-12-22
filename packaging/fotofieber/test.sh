@@ -103,12 +103,10 @@ PY
 fi
 [ -f "$yunet" ] && export LC_YUNET_MODEL="$yunet"
 # SAM 3 (AI masks) is Meta's gated model: installed once by hand with tools/install-sam3.sh.
+# Only its own CPU step below gets the model: the tests comparing SAM 3 on the GPU with the CPU
+# hang an Intel Iris Xe (kernel "GPU HANG"), so they stay skipped.
 sam3="${LIGHTCRAFT_SAM3_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/lightcraft/models/sam3}"
-if [ -f "$sam3/model.safetensors" ]; then
-  export LIGHTCRAFT_SAM3_DIR="$sam3"
-else
-  echo "test.sh: no SAM 3 in $sam3; its tests will skip" >&2
-fi
+unset LIGHTCRAFT_SAM3_DIR
 
 logs="$root/target/fotofieber/test"
 mkdir -p "$logs"
@@ -151,6 +149,15 @@ if command -v systemd-run >/dev/null && systemd-run --user --scope -q true 2>/de
   fi
 else
   echo "== cgroup memory limit: not run, no systemd user scope"
+fi
+
+if [ -f "$sam3/model.safetensors" ]; then
+  echo "== SAM 3 on the CPU"
+  LIGHTCRAFT_SAM3_DIR="$sam3" cargo test -p lightcraft-segment --test it -- --nocapture >"$logs/sam3.log" 2>&1 ||
+    problems+=("SAM 3 tests")
+  grep -q 'SAM 3 not installed' "$logs/sam3.log" && problems+=("the SAM 3 tests did not find the model")
+else
+  echo "== SAM 3 on the CPU: not run, no model in $sam3"
 fi
 
 echo "== GPU renders match the CPU"

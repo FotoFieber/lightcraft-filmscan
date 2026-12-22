@@ -96,7 +96,8 @@ tags or pushes anything.
    - Note its "Skipped tests" count in the log entry. A higher count than last time means new upstream tests want
      data we don't fetch. The count includes the two HEIF tests and the cgroup test, which run in steps of
      their own. The SAM 3 tests need the model (3.4 GB, Meta's own licence, gated): install it once
-     with `tools/install-sam3.sh`; the script uses it when present.
+     with `tools/install-sam3.sh`; the script then runs the SAM 3 tests on the CPU in a step of their
+     own (the count still lists them). The GPU comparisons stay off: they hang an Intel Iris Xe.
 6. Build: `packaging/fotofieber/build-deb.sh`. For macOS and Windows, push the branch to `fotofieber` (with the
    user's OK) and run `packaging/fotofieber/fetch-builds.sh`. It starts `.github/workflows/fotofieber-build.yml`
    on GitHub's macOS and Windows machines, waits about 40 minutes, and downloads the ZIPs to `dist/fotofieber/`.
