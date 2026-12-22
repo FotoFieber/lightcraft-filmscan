@@ -126,7 +126,8 @@ fn tr(source: &str) -> &str {
 }
 
 fn padded(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::NONE.inner_margin(egui::Margin { left: 24, right: 22, top: 6, bottom: 6 }).show(ui, add);
+    let gap = craft::ui::runtime::env::Env::of(ui).tokens.space.gap;
+    egui::Frame::NONE.inner_margin(crate::widgets::panel_margin(gap.stack, gap.stack)).show(ui, add);
 }
 
 /// Runs `develop.negative` with `p`, telling the user when it fails.
@@ -473,6 +474,7 @@ fn done_button(app: &mut LightcraftApp, ui: &mut egui::Ui) {
 }
 
 pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
+    let gap = craft::ui::runtime::env::Env::of(ui).tokens.space.gap;
     let d = app.session.develop_of(id).unwrap_or_default();
     let n = d.negative.clone();
     let t = Tokens::get(ui.ctx());
@@ -499,7 +501,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
             }
             set(app, ui, json!({"on": on}));
         }
-        ui.add_space(6.0);
+        ui.add_space(gap.stack);
         // (a conversion whose section is hidden keeps its mode until it is shown: a mode change sends
         // `on`, and either value would change more than the mode)
         ui.add_enabled_ui(!hidden, |ui| {
@@ -521,7 +523,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
     if !shown {
         padded(ui, |ui| {
             ui.label(egui::RichText::new(tr("Switch on to render this scan of a film negative as a positive.")).color(t.text_dim));
-            ui.add_space(6.0);
+            ui.add_space(gap.stack);
             ui.horizontal_wrapped(|ui| {
                 crop_to_frame_button(app, ui);
                 done_button(app, ui);
@@ -585,7 +587,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
                 app.toast_error(ui.ctx(), e);
             }
         }
-        ui.add_space(6.0);
+        ui.add_space(gap.stack);
         ui.label(
             egui::RichText::new(crate::i18n::tr_format!(
                 "Zap! finds the frame, straightens and crops to it and picks the film base. Otherwise the film base and levels are measured inside the crop, {} % in from each edge: crop to the frame and measure again if the holder or the border shows.",

@@ -149,8 +149,10 @@ are the same in every version, so serve them with `Cache-Control: no-cache` (not
     reported explicitly. Destination-backed video exports do not use that byte cache.
     Library backups and restores also process original Blobs in chunks, so large clips remain
     usable there within the existing 4 GB backup limit.
-  - `thumbs/<key>.jpg` + `thumbs/index.json`: the rendered-thumbnail cache, with the desktop's
-    budget (2 GB, least recently used pruned to 80 %).
+  - `thumbs/<key>.jpg` and `thumbs/index.json` store rendered thumbnails. The cache uses the
+    desktop budget. The automatic limit starts at 2 GiB and grows with the photo count and
+    preview size. When the cache exceeds the limit, it removes the least recently used entries
+    until it reaches 80 % of the limit.
 
   A new library starts with the procedural demo photos. URL options: `?store=idb` forces
   IndexedDB, `?store=memory` keeps nothing, `?reset` deletes the stored library first (after a
