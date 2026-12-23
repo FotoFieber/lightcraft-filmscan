@@ -2677,6 +2677,40 @@ fn frames_of_a_roll_render_a_shared_patch_closer_with_the_roll_measurement() {
     assert!(pooled < own * 0.1, "the roll's levels keep it where it was: {pooled} against {own}");
 }
 
+/// Frames whose rebate showed the film base are measured relative to it: scans of one scene exposed differently come out
+/// alike, and each keeps black at its own base.
+#[test]
+fn a_roll_with_film_bases_from_the_rebate_measures_relative_to_them() {
+    let light = [1.0f32, 0.6, 0.8];
+    let scan = |k: f32| {
+        let mut f = roll_frame(0.0);
+        f.data.iter_mut().for_each(|v| *v = v.map(|c| c * k));
+        f
+    };
+    let (mut s, ids) = roll(light.iter().map(|k| scan(*k)).collect());
+    s.execute("develop.negative", &json!({"photos": ids})).unwrap();
+    // as the Camera scan method stores it: the rebate, brighter than the crop, is base and black
+    let rebate = |k: f32| lightcraft_pipeline::negative::scan_colour(BASE.map(|v| v * k)).map(|v| v * 0.99);
+    for (id, k) in ids.iter().zip(light) {
+        let mut d = (*s.develop_of(crate::PhotoId(*id)).unwrap()).clone();
+        let m = d.negative.measured.as_mut().unwrap();
+        (m.base, m.black) = (rebate(k), rebate(k).map(|v| v * (1.0 + 1e-9)));
+        s.set_develop(crate::PhotoId(*id), d, "base").unwrap();
+    }
+    let r = s.execute("develop.negativeRoll", &json!({})).unwrap();
+    assert_eq!(r["measured"], json!(ids), "{r}");
+    let first = measured(&s, ids[0]);
+    for (id, k) in ids.iter().zip(light) {
+        let m = measured(&s, *id);
+        assert_eq!(m.base, rebate(k), "the frame's own base");
+        assert!(m.black.iter().zip(m.base).all(|(a, b)| (a - b).abs() < 1e-6), "black at the base: {m:?}");
+        assert_eq!(m.balance, first.balance);
+        for ch in 0..3 {
+            assert!((m.white[ch] / m.base[ch] - first.white[ch] / first.base[ch]).abs() < 1e-6, "one density range: {m:?} {first:?}");
+        }
+    }
+}
+
 /// Frame `id` of `s` converted, then left with the conversion on and no measurement (as a pasted conversion leaves it).
 fn unmeasured(s: &mut Session, id: u64) {
     s.execute("library.select", &json!({"ids": [id], "active": id})).unwrap();

@@ -8,6 +8,7 @@ use lightcraft_geom::CropGeometry;
 use lightcraft_pipeline::negative::film::{Format, Look, Method, Preset, Tone, WbPreset};
 use serde_json::{Value, json};
 
+use super::negative_camera::{RollBases, scan_exposure};
 use super::{CommandSpec, bad, cmd, f64_req, has_active, has_selection, negative_camera, str_param};
 use crate::media::{FailedScan, FlatScan, NegativeFrame, SourceLevel};
 use crate::{PhotoId, Result, Session};
@@ -887,6 +888,8 @@ impl ConvertRun {
 pub struct RollPlan {
     neutral: bool,
     before: Vec<(crate::PhotoId, std::sync::Arc<DevelopSettings>)>,
+    /// The film bases the frames are measured relative to, when their rebates showed them.
+    bases: Option<RollBases>,
     reads: Vec<crate::media::FrameRead>,
     unchanged: Unchanged,
 }
@@ -922,7 +925,9 @@ impl RollPlan {
         let wanted: Vec<_> = before.iter().map(|(id, d)| (*id, Some(d.clone()))).collect();
         let reads = s.frame_reads(&wanted, SCAN);
         let unchanged = Unchanged::of(s, before.clone());
-        Ok(RollPlan { neutral, before, reads, unchanged })
+        let light = |id| s.catalog.photo(id).and_then(|p| scan_exposure(&p.meta));
+        let bases = RollBases::of(&before.iter().map(|(id, d)| (&**d, light(*id))).collect::<Vec<_>>());
+        Ok(RollPlan { neutral, before, bases, reads, unchanged })
     }
 
     /// How many frames [`RollPlan::run`] reads.
@@ -938,6 +943,7 @@ impl RollPlan {
         let mut roll = lightcraft_pipeline::negative::RollMeasure::new(self.neutral);
         let (mut used, mut skipped) = (Vec::new(), Vec::new());
         let before = &self.before;
+        let bases = self.bases.as_ref();
         let learned = read_batches(
             &reads,
             cancel,
@@ -949,7 +955,13 @@ impl RollPlan {
             },
             |i, got| {
                 let (id, d) = &before[i];
-                match got.and_then(|framed| framed).and_then(|f| roll.add(&f, d.negative.measure_border)) {
+                let border = d.negative.measure_border;
+                let added = got.and_then(|framed| framed).and_then(|f| match bases.and_then(|b| b.get(i)) {
+                    None => roll.add(&f, border),
+                    Some(b) if b.samples => roll.add_relative(&f, border, b.base),
+                    Some(_) => Ok(()),
+                });
+                match added {
                     Ok(()) => used.push(*id),
                     Err(why) => skipped.push((*id, why)),
                 }
@@ -971,16 +983,19 @@ impl RollRun {
     pub fn apply(self, s: &mut Session) -> Result<Value> {
         let c = "develop.negativeRoll";
         let RollRun { plan, used, skipped, measured, learned } = self;
-        let RollPlan { neutral, before, unchanged, .. } = plan;
+        let RollPlan { neutral, before, bases, unchanged, .. } = plan;
         unchanged.check(s, c)?;
         s.learn_from_reads(&learned);
         let m = measured?;
+        // the roll's levels on the frame's own film base
+        let of_frame = |i| bases.as_ref().and_then(|b| b.get(i)).map_or(m, |b| b.measurement(m));
         let ops: Vec<_> = before
             .iter()
-            .filter(|(id, _)| used.contains(id))
-            .filter_map(|(id, d)| {
+            .enumerate()
+            .filter(|(_, (id, _))| used.contains(id))
+            .filter_map(|(i, (id, d))| {
                 let mut next = (**d).clone();
-                next.negative.measured = Some(m);
+                next.negative.measured = Some(of_frame(i));
                 next.negative.measure_neutral = neutral;
                 (next != **d).then(|| s.develop_op(*id, next, "Measure Roll")).flatten()
             })
@@ -991,7 +1006,7 @@ impl RollRun {
         Ok(json!({
             "measured": used.iter().map(|id| id.0).collect::<Vec<_>>(),
             "skipped": not_measured_json(&skipped),
-            "measurement": m,
+            "measurement": before.iter().position(|(id, _)| used.contains(id)).map_or(m, of_frame),
             "balance": if neutral { "neutral" } else { "scene" },
         }))
     }

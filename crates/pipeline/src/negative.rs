@@ -299,11 +299,18 @@ impl RollMeasure {
     /// Adds the samples of `src` (as [`measure`] reads it) inside `border` of each of its edges: 0 to 0.45, else
     /// an error.
     pub fn add(&mut self, src: &Rgb32f, border: f64) -> Result<(), String> {
+        self.add_relative(src, border, [1.0; 3])
+    }
+
+    /// [`RollMeasure::add`] with each sample as a share of the frame's own film `base` (linear sRGB), so frames
+    /// scanned brighter or darker pool alike. With every frame of a roll added so, the measurement is in such shares.
+    pub fn add_relative(&mut self, src: &Rgb32f, border: f64, base: [f64; 3]) -> Result<(), String> {
         use rayon::prelude::*;
         if !border.is_finite() || !(0.0..=0.45).contains(&border) {
             return Err(format!("the border must be between 0 and 0.45 of each edge, not {border}"));
         }
         let m = to_srgb().to_f32();
+        let scale = base.map(|b| 1.0 / (b as f32).max(1e-6));
         let o = &self.options;
         // The film measurement reads at most `max_samples` pixels on a regular grid: convert only a
         // grid of that size (every `step`th pixel of every `step`th row), not the whole scan.
@@ -315,7 +322,10 @@ impl RollMeasure {
             .flat_map_iter(|y| {
                 let row = &src.data[(y * step * w).min(src.data.len())..];
                 (0..sw).map(move |x| match row.get(x * step) {
-                    Some(v) => m.map(|r| unit(r[0] * v[0] + r[1] * v[1] + r[2] * v[2])),
+                    Some(v) => {
+                        let c = m.map(|r| unit(r[0] * v[0] + r[1] * v[1] + r[2] * v[2]));
+                        [unit(c[0] * scale[0]), unit(c[1] * scale[1]), unit(c[2] * scale[2])]
+                    }
                     None => [0.0; 3],
                 })
             })
