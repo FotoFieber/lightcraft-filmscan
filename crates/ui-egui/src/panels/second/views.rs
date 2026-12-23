@@ -177,7 +177,14 @@ fn paint_tile(app: &mut LightcraftApp, ui: &egui::Ui, photo: &lightcraft_catalog
         thumbnails::selection_ring(ui.painter(), &t, drawn, state);
         Painted::Render { slot, area: image, drawn, requested }
     } else {
-        let flags = thumbnails::ThumbFlags { state, onscreen: true, ppp: ui.ctx().pixels_per_point(), aspect: thumbnails::photo_aspect(Some(photo)) };
+        let flags = thumbnails::ThumbFlags {
+            state,
+            onscreen: true,
+            ppp: ui.ctx().pixels_per_point(),
+            square: false,
+            aspect: thumbnails::photo_aspect(Some(photo)),
+            video: thumbnails::is_clip(photo),
+        };
         let (rect, failure) = thumbnails::paint_cell_thumbnail(app, ui.painter(), &t, id, image, flags);
         Painted::Thumbnail { rect, failure }
     }

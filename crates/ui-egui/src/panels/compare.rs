@@ -5,7 +5,7 @@
 use craft::ui::contract::{Props as _, Show as _};
 use craft::ui::menu::MenuItem;
 use egui::{Align2, Color32, Rect, Stroke, pos2, vec2};
-use lightcraft_catalog::{Flag, PhotoId};
+use lightcraft_catalog::{Flag, Photo, PhotoId};
 use serde_json::{Value, json};
 
 use crate::LightcraftApp;
@@ -288,6 +288,38 @@ fn frame_of(photo: &lightcraft_catalog::Photo) -> lightcraft_pipeline::geometry:
     )
 }
 
+/// Compare and Reference are where sharpness is judged: as in the loupe, say when what is on
+/// screen isn't the render on its way (a thumbnail, the last render after an edit, a magnified
+/// frame under its window), or when that render failed
+fn show_tile_status(app: &mut LightcraftApp, ui: &mut egui::Ui, photo: &Photo, slot: Slot, display: Rect, img_area: Rect, has_window: bool) {
+    if !matches!(app.ui.view, ViewMode::Compare | ViewMode::Reference) {
+        return;
+    }
+    let id = photo.id;
+    let i = slot_index(slot);
+    let r = &app.renderer;
+    let mine = |s: Slot| r.textures.get(&s).filter(|t| t.photo == id).map(|t| t.key);
+    let waits = |s: Slot| r.is_pending(s) && !r.retrying(s);
+    // a slider drag on this photo: Compare has no drafts, so its render can't keep up until the drag ends
+    let dragging = app.session.interaction.is_some() && app.session.selection.active == Some(id);
+    let coming = (waits(slot) && !dragging) || (has_window && waits(Slot::CompareRegion(i)));
+    let keys = [mine(slot), mine(Slot::CompareRegion(i)), None, None];
+    let now = ui.input(|i| i.time);
+    // (the wait belongs to the photo in the pane: one moved in starts its own)
+    let rendering = ui.ctx().data_mut(|d| {
+        let state = d.get_temp_mut_or(egui::Id::unique(("compare-rendering", i)), (id, None));
+        super::detail::rendering_overdue_for(state, id, keys, coming, now, super::detail::RENDERING_AFTER_SECS)
+    });
+    let failed = (!rendering && mine(slot).is_none() && (!r.is_pending(slot) || r.retrying(slot))).then(|| r.failure_of(slot, id)).flatten();
+    let over = display.intersect(img_area);
+    let over = if over.is_positive() { over } else { img_area };
+    if let Some(e) = failed {
+        super::detail::failed_pill(ui, app, photo, img_area, over, None, &format!("compare:renderFailed:{i}"), e);
+    } else if rendering {
+        super::detail::loupe_pill(ui, img_area, over, None, &format!("compare:rendering:{i}"), crate::i18n::tr("Rendering…"), false);
+    }
+}
+
 /// Pinch, scroll or drag a Compare or Reference pane's photo (`img`, in `area`). While that moves the view, and for
 /// [`crate::region::HOLD_SECS`] after, no new windows are asked for ([`request_window`]). Returns whether a pinch or
 /// scroll moved the photo in this frame; a drag shows in the next.
@@ -398,6 +430,8 @@ fn photo_tile(
         let texture_aspect = tex.size[0].max(1) as f32 / tex.size[1].max(1) as f32;
         display = super::detail::fit_rect(img_area, texture_aspect, zoom, native, ppp, app.ui.pan);
         p.image(tex.id(), display, uv, Color32::WHITE);
+    } else if photo.is_video() {
+        super::detail::video_card(ui, &p, &t, &photo, img_area, &format!("cull:{}:videoCard", id.0));
     } else {
         p.rect_filled(img.intersect(img_area), 0.0, t.skeleton);
     }
@@ -413,33 +447,7 @@ fn photo_tile(
     if active {
         super::grid::selection_ring(&p, &t, display.intersect(img_area.shrink(3.0)), lightcraft_engine::SelectionState::Active);
     }
-    // Compare and Reference are where sharpness is judged: as in the loupe, say when what is on
-    // screen isn't the render on its way (a thumbnail, the last render after an edit, a magnified
-    // frame under its window), or when that render failed
-    if matches!(app.ui.view, ViewMode::Compare | ViewMode::Reference) {
-        let i = slot_index(slot);
-        let r = &app.renderer;
-        let mine = |s: Slot| r.textures.get(&s).filter(|t| t.photo == id).map(|t| t.key);
-        let waits = |s: Slot| r.is_pending(s) && !r.retrying(s);
-        // a slider drag on this photo: Compare has no drafts, so its render can't keep up until the drag ends
-        let dragging = app.session.interaction.is_some() && app.session.selection.active == Some(id);
-        let coming = (waits(slot) && !dragging) || (window.is_some() && waits(Slot::CompareRegion(i)));
-        let keys = [mine(slot), mine(Slot::CompareRegion(i)), None, None];
-        let now = ui.input(|i| i.time);
-        // (the wait belongs to the photo in the pane: one moved in starts its own)
-        let rendering = ui.ctx().data_mut(|d| {
-            let state = d.get_temp_mut_or(egui::Id::unique(("compare-rendering", i)), (id, None));
-            super::detail::rendering_overdue_for(state, id, keys, coming, now, super::detail::RENDERING_AFTER_SECS)
-        });
-        let failed = (!rendering && mine(slot).is_none() && (!r.is_pending(slot) || r.retrying(slot))).then(|| r.failure_of(slot, id)).flatten();
-        let over = display.intersect(img_area);
-        let over = if over.is_positive() { over } else { img_area };
-        if let Some(e) = failed {
-            super::detail::failed_pill(ui, app, &photo, img_area, over, None, &format!("compare:renderFailed:{i}"), e);
-        } else if rendering {
-            super::detail::loupe_pill(ui, img_area, over, None, &format!("compare:rendering:{i}"), crate::i18n::tr("Rendering…"), false);
-        }
-    }
+    show_tile_status(app, ui, &photo, slot, display, img_area, window.is_some());
     // caption: label · file name · stars · flag · colour label
     // caption right under the image (at the bottom when zoomed in)
     let cap_top = (display.bottom() + 2.0).min(img_area.bottom());

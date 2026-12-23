@@ -411,6 +411,7 @@ fn camera_card(ui: &mut egui::Ui, p: &lightcraft_catalog::Photo, body: &egui::Fo
             ("Aperture", m.aperture.map(|f| format!("f / {f:.1}").replace(".0", ""))),
             ("ISO", m.iso.map(|i| i.to_string())),
             ("Focus", focus_text(m.focus.as_ref())),
+            ("Duration", p.duration.map(crate::widgets::format_duration).filter(|d| !d.is_empty())),
         ];
         for (key, value) in rows {
             let Some(value) = value else { continue };
@@ -426,6 +427,9 @@ fn camera_card(ui: &mut egui::Ui, p: &lightcraft_catalog::Photo, body: &egui::Fo
             });
             if key == "Focus" {
                 register(ui, "info:focus", r.response.rect);
+            }
+            if key == "Duration" {
+                register(ui, "info:duration", r.response.rect);
             }
         }
     });

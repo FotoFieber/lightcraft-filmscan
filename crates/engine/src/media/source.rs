@@ -493,6 +493,8 @@ pub struct ProbeInfo {
     /// A raw variant that can't be decoded yet: why. The file is described (and will be shown and
     /// edited) from its embedded preview; see [`lightcraft_catalog::Photo::preview_only`].
     pub preview_only: Option<String>,
+    /// Video duration in seconds.
+    pub duration: Option<f64>,
     /// A DNG that LightCraft wrote itself (its Software tag says so): the writer keeps no Exif IFD or
     /// MakerNote, so the file holds no film recipe whatever its source raw had.
     pub generated_dng: bool,

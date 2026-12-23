@@ -720,7 +720,8 @@ pub(crate) fn content_facts_op(
         && info.file_size == ph.file_size
         && (info.width, info.height) == (ph.width, ph.height)
         && info.preview_only == ph.preview_only
-        && preview_checked == ph.preview_checked;
+        && preview_checked == ph.preview_checked
+        && info.duration == ph.duration;
     (!same).then(|| Op::SetContent {
         id,
         width: info.width,
@@ -729,6 +730,7 @@ pub(crate) fn content_facts_op(
         content_hash: info.content_hash.clone(),
         preview_only: info.preview_only.clone(),
         preview_checked,
+        duration: info.duration,
     })
 }
 

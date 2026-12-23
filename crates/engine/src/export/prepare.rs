@@ -40,7 +40,13 @@ pub fn output_size(p: &lightcraft_catalog::Photo, o: &ExportOptions) -> (usize, 
 /// Render photo `id` at the requested size and encode it (or copy / convert its original for
 /// [`ExportFormat::Original`] / [`ExportFormat::Dng`]).
 pub fn export_photo(session: &mut crate::Session, id: lightcraft_catalog::PhotoId, o: &ExportOptions, seq: usize) -> Result<Exported, String> {
-    prepare_export(session, id, o, seq)?.run()
+    let prepared = prepare_export(session, id, o, seq)?;
+    let name = prepared.file_name.clone();
+    match prepared.run()? {
+        Ran::Exported(e) => Ok(e),
+        Ran::Skipped(why) => Err(format!("{name}: {why}")),
+        Ran::Original { .. } => Err(format!("{name}: a streaming original requires a file destination")),
+    }
 }
 
 /// One photo's export, set up from the session ([`prepare_export`]). [`PreparedExport::run`] does
@@ -60,6 +66,17 @@ pub struct PreparedExport {
     /// Estimated working memory of [`Self::run`] (bytes), held from [`crate::memory::export_gate`]
     /// while it runs beside other photos of a batch.
     pub(super) weight: usize,
+}
+
+/// What running a prepared export produced: the bytes to write, or a photo the batch leaves out
+/// with the reason (a video in a rendered format, which has no decoded frame yet).
+pub enum Ran {
+    /// The photo's encoded file and its sidecars.
+    Exported(Exported),
+    /// A photo the batch leaves out, and the warning its entry carries.
+    Skipped(String),
+    /// An unchanged original handed to a host's streaming copier, without buffering its bytes.
+    Original { exported: Exported, source: String, remove_location: bool },
 }
 
 struct RenderWork {
@@ -136,12 +153,16 @@ enum Work {
         lossy_edge: Option<u32>,
         /// The original must not carry a location ([`removes_location`]).
         remove_location: bool,
+        video_size: Option<u64>,
         /// It must because the saved locations aren't all known: why, and what to do (said when
         /// the original is refused, and in the result).
         locations_unknown: Option<&'static str>,
         label: String,
         size: (usize, usize),
     },
+    /// A photo this batch leaves out, with the reason for its per-file warning (a video in a
+    /// rendered format: there is no frame to render yet, and only Original copies the clip).
+    Skip(String),
 }
 
 /// What the Export Subfolder template's `{album}` expands to: the name of the album the library
@@ -284,6 +305,8 @@ pub fn prepare_batch(session: &mut crate::Session, ids: &[lightcraft_catalog::Ph
     ids.iter().enumerate().map(|(i, id)| prepare_guarded(session, *id, o, i + 1, guard.clone(), now, album_name.as_deref())).collect()
 }
 
+/// One photo's export, with the batch's shared guard against overwriting an original. `Err` when
+/// the photo can't be exported; a video in a rendered format becomes a [`Work::Skip`] instead.
 fn prepare_guarded(
     session: &mut crate::Session,
     id: lightcraft_catalog::PhotoId,
@@ -322,6 +345,14 @@ fn prepare_guarded(
         o
     };
     let (full_px, long) = ((p.width as usize).saturating_mul(p.height as usize), p.width.max(p.height) as usize);
+    // A video has no frame decoder yet, so only Original can export it (it copies the file). Any
+    // other format leaves it out with a warning on its own entry of the batch's result, rather
+    // than failing every other photo with "no such photo".
+    if p.is_video() && o.format != ExportFormat::Original {
+        let work = Work::Skip("a video: not exported (choose Original format to copy the clip)".into());
+        // the source's name, not the file the export would have written: nothing is written
+        return Ok(PreparedExport { photo: id, file_name: p.file_name.clone(), source_dir, subfolder, work, guard, weight: 0 });
+    }
     let (work, weight) = if o.format.is_rendered() {
         let (w, h) = output_size(p, o);
         let (nw, nh) = lightcraft_pipeline::native_output_size(p.width.max(1) as usize, p.height.max(1) as usize, &p.develop);
@@ -356,7 +387,10 @@ fn prepare_guarded(
         };
         let dng = (o.format == ExportFormat::Dng).then_some(o.dng_compression);
         // the file's bytes; a DNG also decodes the raw data (16-bit samples) and writes it again
-        let weight = (p.file_size as usize).saturating_add(if dng.is_some() { full_px.saturating_mul(6) } else { 0 });
+        let file_weight = usize::try_from(p.file_size).unwrap_or(usize::MAX);
+        // A whole-clip allocation can outgrow its catalog size: serialize it at the export gate.
+        let file_weight = if p.is_video() { file_weight.max(crate::memory::budget().saturating_mul(2)) } else { file_weight };
+        let weight = file_weight.saturating_add(if dng.is_some() { full_px.saturating_mul(6) } else { 0 });
         let work = Work::File {
             path: path.clone(),
             read: session.media.file_bytes.clone(),
@@ -371,6 +405,7 @@ fn prepare_guarded(
                 u32::try_from(w.max(h)).unwrap_or(u32::MAX)
             }),
             remove_location: removes_location(p, &session.catalog, o),
+            video_size: p.is_video().then_some(p.file_size),
             locations_unknown,
             label: p.file_name.clone(),
             size: (p.width as usize, p.height as usize),
@@ -420,6 +455,45 @@ pub(super) fn render_weight(full_px: usize, long: usize, level: crate::media::So
     let scale = edge as f64 / long.max(1) as f64;
     let src_px = (full_px as f64 * scale * scale).min(usize::MAX as f64 / 64.0) as usize;
     src_px.saturating_mul(12).saturating_add(out_px.saturating_mul(36))
+}
+
+/// Read a video without trusting a possibly stale catalog size or allowing growth to extend the
+/// allocation. Byte-returning exports check platform capacity and known physical RAM.
+fn read_video_original(path: &str) -> Result<Vec<u8>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).map_err(|e| format!("{path}: {e}"))?;
+    let before = file.metadata().map_err(|e| format!("{path}: {e}"))?;
+    let size = before.len();
+    crate::files::check_buffered_original_size(size).map_err(|e| format!("{path}: {e}"))?;
+    let len = usize::try_from(size).map_err(|_| format!("{path}: original is too large for this platform"))?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(len).map_err(|e| format!("{path}: can't allocate original: {e}"))?;
+    bytes.resize(len, 0);
+    file.read_exact(&mut bytes).map_err(|e| format!("{path}: {e}"))?;
+    let after = file.metadata().map_err(|e| format!("{path}: {e}"))?;
+    // Read it again and compare in chunks: the size and mtime can be unchanged while the bytes
+    // are not (rewritten in place), and this avoids a second full copy.
+    file.seek(SeekFrom::Start(0)).map_err(|e| format!("{path}: {e}"))?;
+    let mut buf = vec![0u8; 1 << 16];
+    let mut at = 0usize;
+    loop {
+        let n = file.read(&mut buf).map_err(|e| format!("{path}: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        let expected = bytes.get(at..at.saturating_add(n));
+        if expected != Some(buf.get(..n).unwrap_or(&[])) {
+            return Err(format!("{path}: original changed during export; retry when the file is no longer being written"));
+        }
+        at = at.saturating_add(n);
+    }
+    if at != len
+        || after.len() != size
+        || after.modified().map_err(|e| format!("{path}: {e}"))? != before.modified().map_err(|e| format!("{path}: {e}"))?
+    {
+        return Err(format!("{path}: original changed during export; retry when the file is no longer being written"));
+    }
+    Ok(bytes)
 }
 
 /// Issue #2965: exports that waited their turn are checked, when they start, against `now` (the library as it is
@@ -517,22 +591,60 @@ impl PreparedExport {
         })?
     }
 
-    pub fn run(self) -> Result<Exported, String> {
+    /// Run the prepared export: the encoded bytes to write, or (for a video in a rendered
+    /// format) the reason the batch leaves it out.
+    pub fn run(self) -> Result<Ran, String> {
+        let _held = crate::memory::export_gate().acquire(self.weight);
+        self.run_with_copy(false)
+    }
+
+    pub(super) fn run_with_copy(self, streaming: bool) -> Result<Ran, String> {
         let file_name = self.file_name;
         match self.work {
-            Work::Render(w) => w.render(file_name, &mut || Ok(true))?(),
-            Work::File { path, read, packet, dng, quality, lossy_edge, label, size, remove_location, locations_unknown } => {
+            Work::Skip(why) => Ok(Ran::Skipped(why)),
+            Work::Render(w) => w.render(file_name, &mut || Ok(true))?().map(Ran::Exported),
+            Work::File { path, read, packet, dng, quality, lossy_edge, label, size, remove_location, video_size, locations_unknown } => {
+                let video = video_size.is_some();
+                if video && streaming {
+                    return Ok(Ran::Original {
+                        exported: Exported {
+                            file_name,
+                            bytes: Vec::new(),
+                            width: size.0,
+                            height: size.1,
+                            sidecars: vec![("xmp", packet.into_bytes())],
+                            gpu_fallback: None,
+                            location_removed: locations_unknown.map(str::to_string),
+                            limit_quality: None,
+                        },
+                        source: path,
+                        remove_location,
+                    });
+                }
                 let bytes = match &read {
-                    Some(r) => r(&path)?,
+                    Some(r) => {
+                        if let Some(size) = video_size {
+                            crate::files::check_buffered_original_size(size).map_err(|e| format!("{label}: {e}"))?;
+                        }
+                        let bytes = r(&path)?;
+                        if video {
+                            crate::files::check_buffered_original_size(bytes.len() as u64).map_err(|e| format!("{label}: {e}"))?;
+                        }
+                        bytes
+                    }
+                    None if video => read_video_original(&path)?,
                     None => std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?,
                 };
                 let Some(dng) = dng else {
                     // the file is copied byte for byte: refuse rather than leak a location it embeds
                     if remove_location {
-                        let why = locations_unknown.map(|w| format!(" ({w})")).unwrap_or_default();
+                        let unknown = locations_unknown.map(|w| format!(" ({w})")).unwrap_or_default();
+                        if video {
+                            lightcraft_meta::verify_video_location_absent(&bytes).map_err(|e| format!("{label}: {e}"))?;
+                        }
                         let metadata = lightcraft_meta::try_extract(&bytes)
-                            .map_err(|e| format!("{label}: can't verify location metadata in this original file{why}: {e}"))?;
-                        let unverifiable = |what: &str| format!("{label}: can't verify location metadata in this original file{why}: {what}");
+                            .map_err(|e| format!("{label}: can't verify location metadata in this original file{unknown}: {e}"))?;
+                        let unverifiable = |what: &str| format!("{label}: can't verify location metadata in this original file{unknown}: {what}");
                         let embedded = lightcraft_meta::embedded(&bytes);
                         let check_packet = |xmp: &str, what: &str| -> Result<bool, String> {
                             let packet = lightcraft_meta::parse_xmp_inventory(xmp).map_err(|e| unverifiable(&format!("malformed {what}: {e}")))?;
@@ -563,11 +675,11 @@ impl PreparedExport {
                         if metadata.gps.is_some() || embeds_place_name || xmp_has_location || lightcraft_meta::embeds_location(&bytes) {
                             let instead = if lightcraft_raw::probe(&bytes).is_some() { "JPEG, TIFF or DNG" } else { "JPEG or TIFF" };
                             return Err(format!(
-                                "{label}: can't remove the location from this original file{why}: it contains GPS, place names, or other XMP location metadata, or its location metadata could not be fully checked; export as {instead} instead"
+                                "{label}: can't remove the location from this original file{unknown}: it contains GPS, place names, or other XMP location metadata, or its location metadata could not be fully checked; export as {instead} instead"
                             ));
                         }
                     }
-                    return Ok(Exported {
+                    return Ok(Ran::Exported(Exported {
                         file_name,
                         bytes,
                         width: size.0,
@@ -576,7 +688,7 @@ impl PreparedExport {
                         gpu_fallback: None,
                         location_removed: locations_unknown.map(str::to_string),
                         limit_quality: None,
-                    });
+                    }));
                 };
                 if lightcraft_raw::probe(&bytes).is_none() {
                     return Err(format!("{label}: DNG export needs a raw photo"));
@@ -597,7 +709,7 @@ impl PreparedExport {
                     &lightcraft_raw::DngWriteOptions { xmp: Some(packet), compression, ..Default::default() },
                 )
                 .map_err(|e| e.to_string())?;
-                Ok(Exported {
+                Ok(Ran::Exported(Exported {
                     file_name,
                     bytes,
                     width,
@@ -606,7 +718,7 @@ impl PreparedExport {
                     gpu_fallback: None,
                     location_removed: locations_unknown.map(str::to_string),
                     limit_quality: None,
-                })
+                }))
             }
         }
     }
