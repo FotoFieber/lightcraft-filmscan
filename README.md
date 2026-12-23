@@ -1,35 +1,27 @@
 > [!IMPORTANT]
-> **This is LightCraft Film Scan, a modified LightCraft by FotoFieber.** It is **not an official release** and
-> is not made or endorsed by the ArtCraft team. It is LightCraft (by the ArtCraft team and the LightCraft
-> contributors, [storytold/lightcraft](https://github.com/storytold/lightcraft)) plus **Convert Negative**: film
-> negative and slide scans to positives, **Zap!** (find the frame on a camera scan, straighten, crop and measure the
-> film base in one step) and a **roll mode** that measures several frames together.
+> **LightCraft Film Scan is no longer released.** Most of what this fork was made for is now in LightCraft itself:
+> Convert Negative, Crop to Frame, and measuring a selection as one roll are in the `main` branch of
+> [storytold/lightcraft](https://github.com/storytold/lightcraft). Please use the official LightCraft.
 >
-> - **Why this fork exists:** it is a playground for Linux, Windows and macOS users to explore film development
->   features (turning negative and slide scans into positives, Zap!, the roll mode) and to give feedback on them,
->   before they may come to LightCraft itself. What proves useful is meant to go upstream; once LightCraft ships
->   these features, the official version is the one to use.
-> - **Download:** a `.deb` for Debian, Ubuntu, Mint, Zorin and others (x86_64, glibc ≥ 2.35), and a ZIP for
->   Windows (x64) and for macOS (Apple silicon and Intel), on the
->   [releases page](https://github.com/FotoFieber/lightcraft-filmscan/releases); each release names the upstream version it
->   is based on and lists every change, commit by commit. See [Downloads](#downloads).
-> - **Updates:** the app looks for newer releases of this build, not of the official LightCraft, and offers to open
->   their download page; it installs nothing by itself. (Releases up to 0.21.1+filmscan.17 still offer the official
->   version: choose "Later".)
-> - **Use at your own risk.** This is an unofficial playground build, without any warranty (see the licences).
->   The Windows and macOS builds are made on GitHub's machines and are not signed. Each release's notes say
->   which of its builds the maintainer has tried. Keep backups of your photos.
-> - **Where the changes come from:** Convert Negative part 1/4 is upstream
->   ([#2490](https://github.com/storytold/lightcraft/pull/2490)); parts 2–4 are the open upstream pull requests
->   [#3985](https://github.com/storytold/lightcraft/pull/3985), [#3986](https://github.com/storytold/lightcraft/pull/3986)
->   and [#3987](https://github.com/storytold/lightcraft/pull/3987) by [@smyrgeorge](https://github.com/smyrgeorge),
->   whose conversion maths come from his [Film Lab](https://github.com/smyrgeorge/film-lab). Zap!, the Film Scan
->   menu, roll mode, the German texts and the fixes that keep it all working on current LightCraft are this fork's
->   own. The roll mode and Zap!'s film base search take ideas (not code) from
->   [#3623](https://github.com/storytold/lightcraft/pull/3623) by [@mcalapurge](https://github.com/mcalapurge).
-> - **Report problems with this build** [here](https://github.com/FotoFieber/lightcraft-filmscan/issues), not upstream.
-> - As the ArtCraft brand terms ask of a modified version, the ArtCraft logos are removed from this fork and the
->   app. Everything below describes LightCraft as the ArtCraft team publishes it.
+> - **What happens now:** we concentrate on what is still missing there, and where it makes sense offer it to LightCraft
+>   as pull requests. Examples are finding the frame on camera scans more reliably and cropping a whole selection at
+>   once. We can't promise that or when it will be accepted.
+> - **Not in an official release yet:** LightCraft v0.23.0 does not have these features; they were merged after it. Until
+>   the next official release, [v0.23.0-filmscan.4](https://github.com/FotoFieber/lightcraft-filmscan/releases/tag/v0.23.0-filmscan.4)
+>   stays available here as the last build. It gets no updates or fixes.
+> - **Before you switch:** a library opened with v0.23.0-filmscan.4 has catalog format 27, which LightCraft v0.23.0
+>   can't open. Wait for a newer official release and back up your library first. This fork keeps its library in its own
+>   folder (`LightCraft Film Scan Library`), which the official app does not open by itself.
+> - **Problems and ideas** for Convert Negative now belong in
+>   [LightCraft's issues](https://github.com/storytold/lightcraft/issues), if they also happen in the official version.
+>
+> This was a modified LightCraft by FotoFieber, **not an official release**, and not made or endorsed by the ArtCraft
+> team; use it at your own risk, without any warranty (see the licences). Convert Negative in LightCraft is the work of
+> [@smyrgeorge](https://github.com/smyrgeorge), whose conversion maths come from
+> [Film Lab](https://github.com/smyrgeorge/film-lab), and of the LightCraft contributors. The roll mode and the film base
+> search of this fork took ideas (not code) from [#3623](https://github.com/storytold/lightcraft/pull/3623) by
+> [@mcalapurge](https://github.com/mcalapurge). As the ArtCraft brand terms ask of a modified version, the ArtCraft
+> logos are removed. The text below is from the last build and is no longer updated.
 
 <p align="center">
   <img src="assets/app-icon/hicolor/256x256/apps/ai.storyteller.lightcraft.png" width="128" height="128" alt="LightCraft icon: an engraved lynx on an amber tile">
