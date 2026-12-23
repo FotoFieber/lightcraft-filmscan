@@ -340,12 +340,13 @@ impl ImportDialog {
             .collect()
     }
     /// Open with where the last import that copied put its copies (issue #3951): destination, folder structure,
-    /// folder template and file names, as the library's import defaults remember them ([`Self::remembered`]).
+    /// folder template, file names and Copy as DNG, as the library's import defaults remember them ([`Self::remembered`]).
     pub fn recall_copy_choices(&mut self, defaults: &lightcraft_engine::import::ImportDefaults) {
         self.destination = defaults.copy_destination.clone();
         self.organize = defaults.copy_organize.clone();
         self.folder_template = defaults.copy_folder_template.clone();
         self.rename = defaults.copy_rename.clone();
+        self.dng = defaults.copy_dng;
     }
 
     /// The `library.preferences` `import` change that remembers this review's copy choices, or `None` when the
@@ -359,9 +360,11 @@ impl ImportDialog {
         let same = defaults.copy_destination == destination
             && defaults.copy_organize == organize
             && defaults.copy_folder_template == template
-            && defaults.copy_rename == rename;
-        (self.copy && !same)
-            .then(|| json!({"copyDestination": destination, "copyOrganize": organize, "copyFolderTemplate": template, "copyRename": rename}))
+            && defaults.copy_rename == rename
+            && defaults.copy_dng == self.dng;
+        (self.copy && !same).then(|| {
+            json!({"copyDestination": destination, "copyOrganize": organize, "copyFolderTemplate": template, "copyRename": rename, "copyDng": self.dng})
+        })
     }
 
     fn needs_event(&self) -> bool {
@@ -773,6 +776,7 @@ mod tests {
         d.copy = true;
         d.move_files = true;
         d.destination = "H:\\Photos".into();
+        d.dng = true;
         start(&mut app, &d).unwrap();
         app.import = None;
         let defaults = app.session.import_defaults.clone();
@@ -783,6 +787,11 @@ mod tests {
         let mut next = dialog();
         next.recall_copy_choices(&defaults);
         assert_eq!(next.destination, "H:\\Photos");
+        assert!(next.dng, "Copy as DNG is ticked again");
+        // unticking it is remembered too
+        next.copy = true;
+        next.dng = false;
+        assert_eq!(next.remembered(&defaults).unwrap()["copyDng"], false);
         assert_eq!(next.organize_param().unwrap().as_deref(), Some("{date:%Y}/{date:%m-%d}"));
         // a bad template is refused before anything is remembered
         let mut bad = d.clone();

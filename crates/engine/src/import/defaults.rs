@@ -61,8 +61,10 @@ pub struct ImportDefaults {
     pub copy_organize: String,
     /// …the folder template when that is `custom` (e.g. `{date:%Y}/{date:%m-%d}`)…
     pub copy_folder_template: String,
-    /// …and the file-name template for the copies ("" = keep the names).
+    /// …the file-name template for the copies ("" = keep the names)…
     pub copy_rename: String,
+    /// …and whether copied raws become DNG (the review's Copy as DNG; a move never converts).
+    pub copy_dng: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
