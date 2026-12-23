@@ -491,6 +491,14 @@ fn the_format_and_method_choices_reach_the_crop_command() {
     let text = crop_and_toast(&mut h);
     assert_ne!(crop(&h), before);
     assert!(text.contains("from the film holder"), "{text}");
+
+    // Camera scan finds it too, and says so
+    h.request("edit.undo", json!({}), T);
+    h.settle(SETTLE);
+    choose(&mut h, "negative-frameMethod", "camera");
+    let text = crop_and_toast(&mut h);
+    assert_ne!(crop(&h), before);
+    assert!(text.contains("on the camera scan") && !text.contains("slide"), "{text}");
 }
 
 /// A blank frame of film base has no tonal range to measure: the menu entry still converts it and

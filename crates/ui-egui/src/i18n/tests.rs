@@ -1479,8 +1479,10 @@ fn app_messages() -> std::collections::BTreeSet<String> {
     labels.extend(crate::panels::keyword_list::VARIABLE_LABELS);
     // Crop to Frame's choices and messages reach `tr` through variables (sizes such as "35 mm" and "6×4.5" are not words)
     {
-        use crate::panels::negative::{CROPPED_FROM_HOLDER, CROPPED_FROM_PICTURE, FORMAT_LABEL, FORMATS, METHOD_LABEL, METHODS};
-        labels.extend([FORMAT_LABEL, METHOD_LABEL, CROPPED_FROM_HOLDER, CROPPED_FROM_PICTURE]);
+        use crate::panels::negative::{
+            CROPPED_FROM_CAMERA, CROPPED_FROM_HOLDER, CROPPED_FROM_PICTURE, CROPPED_FROM_SLIDE, FORMAT_LABEL, FORMATS, METHOD_LABEL, METHODS,
+        };
+        labels.extend([FORMAT_LABEL, METHOD_LABEL, CROPPED_FROM_HOLDER, CROPPED_FROM_PICTURE, CROPPED_FROM_CAMERA, CROPPED_FROM_SLIDE]);
         labels.extend(FORMATS.iter().chain(METHODS.iter()).map(|(_, label)| *label).filter(|label| !label.chars().any(|c| c.is_ascii_digit())));
     }
     // the scopes' selected area: its labels and help reach `tr` through a variable

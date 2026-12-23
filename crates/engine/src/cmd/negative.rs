@@ -8,7 +8,7 @@ use lightcraft_geom::CropGeometry;
 use lightcraft_pipeline::negative::film::{Format, Look, Method, Preset, Tone, WbPreset};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, cmd, f64_req, has_active, has_selection, str_param};
+use super::{CommandSpec, bad, cmd, f64_req, has_active, has_selection, negative_camera, str_param};
 use crate::media::{FailedScan, FlatScan, NegativeFrame, SourceLevel};
 use crate::{PhotoId, Result, Session};
 
@@ -159,7 +159,7 @@ fn measure_scan(
 
 /// [`measure_scan`] telling a scan that can't be measured (the inner `Err`, with the reason: a flat frame has no
 /// tonal range) from a crop that has no pixels to measure (the outer one, always an error).
-fn try_measure_scan(
+pub(super) fn try_measure_scan(
     src: &lightcraft_raster::Rgb32f,
     d: &DevelopSettings,
     border: f64,
@@ -1066,7 +1066,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Crop to Frame",
             [],
             None,
-            "{margin?: 0..10 (% of the shorter side the crop is inset from the frame's edges, default 1), method?: auto|holder|picture (default auto), format?: auto|35mm|half|pano|6x4.5|6x6|6x7|6x8|6x9 (default auto)} — finds the exposed frame of the film scan (turned by up to 10°) and crops to it, setting the crop and the straighten angle. holder reads the film's geometry (strip edges, sprocket holes, the format's frame size, so it needs the holder and film border in view) and declines when unsure; picture reads the picture against the film base (for scans with no film structure, such as a flatbed scan of one frame); auto tries holder, then picture when holder finds no film structure (also a 120 strip whose edges it finds but whose frame size it can't establish); a strip whose frames holder places but can't choose between, or whose nearest frame is blank, is declined. format states the film format for holder (auto detects it). With Convert Negative on, the scan is measured again inside the new crop in the same step. Only the active photo changes, with Auto Sync on too. An error while a slider drag is open on the photo (develop.endInteraction or develop.cancelInteraction first). A picked film base that finds no frame is dropped for the base estimated from the scan (`note` says so). A crop that can't be measured keeps the frame found and drops the old measurement (`notMeasured`: the reason). No clear frame: an error naming the method tried, nothing changes → {rect, angle, measured, method: holder|picture, format?, confidence?, notMeasured?, note?}",
+            "{margin?: 0..10 (% of the shorter side the crop is inset from the frame's edges, default 1), method?: auto|holder|picture|camera (default auto), format?: auto|35mm|half|pano|6x4.5|6x6|6x7|6x8|6x9 (default auto)} — finds the exposed frame of the film scan (turned by up to 10°) and crops to it, setting the crop and the straighten angle. holder reads the film's geometry (strip edges, sprocket holes, the format's frame size, so it needs the holder and film border in view) and declines when unsure; picture reads the picture against the film base (for scans with no film structure, such as a flatbed scan of one frame); auto tries holder, then picture when holder finds no film structure (also a 120 strip whose edges it finds but whose frame size it can't establish); a strip whose frames holder places but can't choose between, or whose nearest frame is blank, is declined; camera is for camera scans with a dark holder or rebate in view: it finds the picture's own edges and takes the film base from the rebate into the measurement (with Convert Negative off it reads the scan as a slide); auto never uses it. format states the film format for holder and camera (auto detects it). With Convert Negative on, the scan is measured again inside the new crop in the same step. Only the active photo changes, with Auto Sync on too. An error while a slider drag is open on the photo (develop.endInteraction or develop.cancelInteraction first). A picked film base that finds no frame is dropped for the base estimated from the scan (`note` says so). A crop that can't be measured keeps the frame found and drops the old measurement (`notMeasured`: the reason). No clear frame: an error naming the method tried, nothing changes → {rect, angle, measured, method: holder|picture|camera, film?: negative|slide and base?: [r, g, b] (camera), format?, confidence?, notMeasured?, note?}",
             has_active,
             |s, p| {
                 let c = "crop.toFilmFrame";
@@ -1085,8 +1085,12 @@ pub fn specs() -> Vec<CommandSpec> {
                 };
                 let method = match p.get("method") {
                     None | Some(Value::Null) => Method::Auto,
-                    Some(Value::String(m)) => Method::from_name(m).ok_or_else(|| bad(c, format!("unknown method {m} (auto, holder or picture)")))?,
-                    Some(m) => return Err(bad(c, format!("unknown method {m} (auto, holder or picture)"))),
+                    // (a detector of the pipeline, called below)
+                    Some(Value::String(m)) if m == negative_camera::METHOD => Method::Auto,
+                    Some(Value::String(m)) => {
+                        Method::from_name(m).ok_or_else(|| bad(c, format!("unknown method {m} (auto, holder, picture or camera)")))?
+                    }
+                    Some(m) => return Err(bad(c, format!("unknown method {m} (auto, holder, picture or camera)"))),
                 };
                 let format = match p.get("format") {
                     None | Some(Value::Null) => None,
@@ -1097,6 +1101,9 @@ pub fn specs() -> Vec<CommandSpec> {
                     ),
                     Some(f) => return Err(bad(c, format!("unknown format {f} (auto, 35mm, half, pano, 6x4.5, 6x6, 6x7, 6x8 or 6x9)"))),
                 };
+                if str_param(p, "method") == Some(negative_camera::METHOD) {
+                    return negative_camera::crop(s, id, margin / 100.0, format, c);
+                }
                 // the oriented scan, whatever the crop is now
                 let src = s.source_now(id, SCAN).map_err(|e| bad(c, e))?;
                 let mut d = (*s.develop_of(id).unwrap_or_default()).clone();

@@ -233,7 +233,7 @@ pub(crate) const FORMATS: [(&str, &str); 9] = [
 ];
 
 /// The detectors Crop to Frame can use (value for `crop.toFilmFrame`'s `method`, label).
-pub(crate) const METHODS: [(&str, &str); 3] = [("auto", "Auto"), ("holder", "Film holder"), ("picture", "Picture")];
+pub(crate) const METHODS: [(&str, &str); 4] = [("auto", "Auto"), ("holder", "Film holder"), ("picture", "Picture"), ("camera", "Camera scan")];
 
 /// The labels of the two Crop to Frame choices.
 pub(crate) const FORMAT_LABEL: &str = "Film format";
@@ -242,6 +242,8 @@ pub(crate) const METHOD_LABEL: &str = "Method";
 /// The messages after Crop to Frame, by the method that found the frame.
 pub(crate) const CROPPED_FROM_HOLDER: &str = "Cropped to the frame found from the film holder";
 pub(crate) const CROPPED_FROM_PICTURE: &str = "Cropped to the frame found from the picture";
+pub(crate) const CROPPED_FROM_CAMERA: &str = "Cropped to the frame found on the camera scan";
+pub(crate) const CROPPED_FROM_SLIDE: &str = "Cropped to the frame found on the camera scan, read as a slide";
 
 /// The saved choice `value` when `options` has it, else the first (Auto): a settings file from
 /// another version may hold a name this one does not know.
@@ -280,6 +282,9 @@ fn crop_to_frame_button(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             Ok(r) => {
                 let text = match r.get("method").and_then(Value::as_str) {
                     Some("holder") => CROPPED_FROM_HOLDER,
+                    // (the conversion is off: what a negative needs switched on)
+                    Some("camera") if r.get("film").and_then(Value::as_str) == Some("slide") => CROPPED_FROM_SLIDE,
+                    Some("camera") => CROPPED_FROM_CAMERA,
                     _ => CROPPED_FROM_PICTURE,
                 };
                 let mut message = crate::i18n::tr(text).to_string();

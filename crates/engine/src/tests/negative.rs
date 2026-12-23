@@ -2022,6 +2022,72 @@ fn crop_to_frame_only_crops_when_the_conversion_is_off() {
     assert!(tight.rect.width() > wide.rect.width(), "a smaller margin crops closer: {tight:?} vs {wide:?}");
 }
 
+/// The Camera scan method crops to the picture and puts the film base it sees on the rebate, brighter than anything
+/// inside the crop, into the measurement, where it applies without a pick and in Simple.
+#[test]
+fn the_camera_method_crops_and_measures_with_the_base_of_the_rebate() {
+    let base = |s: &Session| negative(s).measured.expect("measured").base;
+    let mut s = Session::with_demo();
+    insert_film_scan(&mut s, Some(FRAME), 2.0);
+    s.execute("develop.negative", &json!({})).unwrap();
+    let before = s.develop_of(s.active().unwrap()).unwrap();
+    let r = s.execute("crop.toFilmFrame", &json!({"method": "camera"})).unwrap();
+    assert_eq!((&r["method"], &r["film"], &r["measured"]), (&json!("camera"), &json!("negative"), &json!(true)), "{r}");
+    let g = crop_of(&s);
+    assert!(inside_frame(&g, 2.0) && g.rect.width() * g.rect.height() > 0.9 * 0.7 * 0.6, "{g:?}");
+    assert!((g.angle - 2.0).abs() < 0.5, "{g:?}");
+    let n = negative(&s);
+    assert!(!n.advanced && n.base.is_none(), "no pick of the user's is made up: {n:?}");
+    let of_rebate = base(&s);
+    // the rebate as the Film Base Selector reads it there
+    let mut picked = Session::with_demo();
+    insert_film_scan(&mut picked, Some(FRAME), 2.0);
+    picked.execute("develop.negativePick", &json!({"x": 0.1, "y": 0.5})).unwrap();
+    let rebate = negative(&picked).base.expect("picked");
+    assert!(of_rebate.iter().zip(rebate).all(|(a, b)| (a - b).abs() < 0.06), "{of_rebate:?} vs {rebate:?}");
+    s.execute("develop.negative", &json!({"measure": true})).unwrap();
+    assert!(base(&s)[1] < of_rebate[1], "the crop alone shows no rebate");
+    s.execute("edit.undo", &json!({})).unwrap();
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.develop_of(s.active().unwrap()).unwrap(), before, "one undo step for crop and measurement");
+}
+
+/// A slide is no negative: with the conversion off the Camera scan method looks for a picture against dark rebate, only
+/// crops, and says what it took the scan for.
+#[test]
+fn the_camera_method_reads_the_scan_as_a_slide_when_the_conversion_is_off() {
+    use crate::media::SourceLevel;
+    let mut s = Session::with_demo();
+    let (w, h) = (900usize, 600usize);
+    let img = lightcraft_raster::Rgb32f::from_fn(w, h, |x, y| {
+        let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
+        let hole = |cy: f32| ((x - 40.0).rem_euclid(56.0) - 28.0).powi(2) / 100.0 + (y - cy).powi(2) / 196.0 < 1.0;
+        let v = if !(20.0..580.0).contains(&y) {
+            0.0005
+        } else if hole(45.0) || hole(555.0) {
+            0.9
+        } else if !(120.0..780.0).contains(&x) || !(90.0..510.0).contains(&y) {
+            0.012
+        } else {
+            0.25 + 0.2 * ((x / 41.0).sin() + (y / 29.0).cos() + ((x + y) / 53.0).sin()) / 3.0
+        };
+        [v, v, v * 0.9]
+    });
+    let id = s.active().unwrap();
+    s.media.insert_with_info(id, SourceLevel::Preview, std::sync::Arc::new(img), lightcraft_pipeline::SourceInfo { raw: true, ..Default::default() });
+    let r = s.execute("crop.toFilmFrame", &json!({"method": "camera"})).unwrap();
+    assert_eq!((&r["film"], &r["measured"]), (&json!("slide"), &json!(false)), "{r}");
+    let (g, want) = (crop_of(&s).rect, [120.0 / 900.0, 90.0 / 600.0, 780.0 / 900.0, 510.0 / 600.0]);
+    assert!([g.x0, g.y0, g.x1, g.y1].iter().zip(want).all(|(a, b)| (a - b).abs() < 0.03), "{g:?}");
+    assert!(!negative(&s).enabled);
+    // no frame: an error that says how the scan was read, and nothing changes
+    insert_film_scan(&mut s, None, 0.0);
+    let kept = crop_of(&s);
+    let e = s.execute("crop.toFilmFrame", &json!({"method": "camera"})).unwrap_err().to_string();
+    assert!(e.contains("slide"), "{e}");
+    assert_eq!(crop_of(&s), kept);
+}
+
 /// A detected frame belongs to the scan it was found on: Auto Sync does not carry it to the other selected photos.
 #[test]
 fn crop_to_frame_does_not_sync_the_crop_to_the_selection() {

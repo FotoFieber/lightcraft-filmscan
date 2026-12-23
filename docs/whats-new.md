@@ -470,7 +470,9 @@
   and measures the scan again in the same step. The Film holder method reads the holder, the sprocket holes and the
   standard frame sizes of 35 mm and 120 film (the Film format choice states the format, or Auto detects it) and
   declines when unsure; the Picture method reads the picture against the film base, for scans with no film structure
-  such as a flatbed scan of one frame. Auto tries the holder first.
+  such as a flatbed scan of one frame. Auto tries the holder first. The Camera scan method finds the picture's own
+  edges on a scan made with a camera and measures with the film base its border shows; with the conversion off it
+  crops a slide.
 - Convert Negative acts on the selection: every selected frame that is not yet converted, shown and measured is converted and measured on its own scan, in one undo step, and the app says how many frames could not be measured. A frame already converted, shown and measured is left as it is.
 - Copy Settings, Sync and Create Preset list **Negative Measurement** apart from **Convert Negative**, both ticked by default. Pasting the conversion alone keeps each frame's own measurement and measures a frame that has none.
 - **Measure Selection as a Roll** measures the selected frames together and gives every frame that gave pixels that one measurement (`develop.negativeRoll`).
