@@ -56,6 +56,10 @@ pub(super) fn meta_of(m: &lightcraft_meta::Metadata) -> (Meta, Option<String>) {
         keywords: lightcraft_catalog::keywords::from_file(&m.keywords, &m.hierarchical_keywords),
         regions: m.regions.clone(),
         focus: m.focus.clone(),
+        // The probe already parsed the MakerNote; Info must not reopen the file.
+        fuji_recipe: m.fuji_recipe.clone(),
+        fuji_recipe_known: true,
+        fuji_recipe_recheck: false,
     };
     (meta, m.capture_time.as_ref().map(|d| d.to_iso()))
 }
@@ -240,12 +244,14 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
         if raw.orientation.swaps_axes() {
             std::mem::swap(&mut w, &mut h);
         }
+        let generated_dng = detected == lightcraft_raw::RawFormat::Dng && m.software.as_deref().is_some_and(|s| s.trim().starts_with("LightCraft"));
         let scale = WbScaleOf::new(raw.format, &raw.color, raw.wb_multipliers, &raw.metadata);
         let as_shot_wb = Some(scale.as_shot(lightcraft_raw::color::as_shot_white_xy_of(&raw)));
         let embedded_lens = crate::lens_profiles::for_raw(&raw, || m.clone());
         return Ok(ProbeInfo {
             embedded_lens,
             proraw_local_tone: proraw_local_tone(&raw),
+            camera_detail: xmp.as_deref().and_then(crate::camera_detail::from_xmp),
             width: w,
             height: h,
             format,
@@ -263,6 +269,7 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
             preview_only: None,
             duration: None,
             lens_by_spec: by_spec,
+            generated_dng,
         });
     }
     let fmt = lightcraft_codecs::sniff(bytes);
@@ -300,6 +307,8 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
             orientation: v.orientation,
             preview_only: None,
             duration: v.duration,
+            camera_detail: None,
+            generated_dng: false,
             lens_by_spec: false,
             proraw_local_tone: false,
             stated_orientation: None,
@@ -358,12 +367,14 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
         content_hash,
         embedded_lens: None,
         proraw_local_tone: false,
+        camera_detail: None,
         xmp,
         orientation: m.orientation,
         stated_orientation: lightcraft_meta::exif_orientation(bytes),
         preview_only: None,
         duration: None,
         lens_by_spec: false,
+        generated_dng: false,
     })
 }
 
