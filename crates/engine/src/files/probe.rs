@@ -64,6 +64,12 @@ pub(super) fn meta_of(m: &lightcraft_meta::Metadata) -> (Meta, Option<String>) {
     (meta, m.capture_time.as_ref().map(|d| d.to_iso()))
 }
 
+/// Whether the file names its lens only by specification: no lens model, and a specification with a known value
+/// (the library shows that as the lens, see [`meta_of`]).
+fn lens_by_spec(m: &lightcraft_meta::Metadata) -> bool {
+    m.lens_model.is_none() && m.lens_spec.and_then(lightcraft_meta::lens_spec_name).is_some()
+}
+
 /// Lens corrections embedded in a raw's `OpcodeList3` (`WarpRectilinear`, `WarpRectilinear2`, `FixVignetteRadial`: a DNG's own, or the
 /// raw reader's equivalent of the camera's correction, e.g. Panasonic / Leica RW2 distortion), re-expressed for the
 /// default-cropped, EXIF-oriented image. These are the only "profile" corrections LightCraft applies.
@@ -219,6 +225,7 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
                     orientation: m.orientation,
                     stated_orientation: lightcraft_meta::exif_orientation(bytes),
                     preview_only: Some(why),
+                    lens_by_spec: lens_by_spec(&m),
                     ..Default::default()
                 });
             }
@@ -226,10 +233,11 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
         };
         // what the Exif reader can't see, the decoder may have read from the raw's own records (a CRW keeps make,
         // model and capture time in CIFF records, no Exif): it fills the gaps, so the catalog knows the camera
-        let (meta, captured) = {
+        let (meta, captured, by_spec) = {
             let mut m = m.clone();
             m.fill_missing(&raw.metadata);
-            meta_of(&m)
+            let (meta, captured) = meta_of(&m);
+            (meta, captured, lens_by_spec(&m))
         };
         let (w, h) = raw.developed_size();
         let (mut w, mut h) = (w.max(1) as u32, h.max(1) as u32);
@@ -261,6 +269,7 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
             preview_only: None,
             duration: None,
             generated_dng,
+            lens_by_spec: by_spec,
         });
     }
     let fmt = lightcraft_codecs::sniff(bytes);
@@ -298,6 +307,7 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
             orientation: v.orientation,
             preview_only: None,
             duration: v.duration,
+            lens_by_spec: false,
             camera_detail: None,
             generated_dng: false,
             proraw_local_tone: false,
@@ -364,6 +374,7 @@ pub fn probe_bytes(name: &str, bytes: &[u8]) -> Result<ProbeInfo, String> {
         preview_only: None,
         duration: None,
         generated_dng: false,
+        lens_by_spec: false,
     })
 }
 
