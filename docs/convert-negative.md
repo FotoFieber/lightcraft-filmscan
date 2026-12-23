@@ -11,7 +11,7 @@ saved in a preset and undone, and previews and exports convert with the same num
    Negative** panel opens. With several photos selected, the command converts every selected photo that is not yet converted, shown and
    measured, each measured on its own scan. A frame that is already converted, shown and measured is left as it
    is, with the measurement it has. The app says how many frames could not be measured (they convert from the
-   preset's levels). Switching it on measures the scan once: the film base (the unexposed film,
+   preset's levels). The film icon in the tool strip opens the panel again without converting anything. Switching it on measures the scan once: the film base (the unexposed film,
    orange on colour negative film), each channel's black and white point, and a balance that makes the
    scene average grey (unless **Measure** in Advanced is set to Scene Color). The measurement looks inside the crop, 8 % in from each edge (or the `border` last stated for the photo), so the film holder
    and the sprocket holes stay out of it.

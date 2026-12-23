@@ -200,6 +200,7 @@ mod intrinsic_shell_tests {
             "icon:remove",
             "icon:masking",
             "icon:redeye",
+            "icon:negative",
             "icon:versions",
             "icon:activity",
             "icon:more",
@@ -295,6 +296,7 @@ mod intrinsic_shell_tests {
                             | "icon:remove"
                             | "icon:masking"
                             | "icon:redeye"
+                            | "icon:negative"
                             | "icon:versions"
                             | "icon:activity"
                             | "icon:more"
@@ -316,7 +318,7 @@ mod intrinsic_shell_tests {
                     for rtl in [false, true] {
                         let (old_body, old_hits) = capture_side(width, scale, zoom, rtl, false);
                         let (new_body, new_hits) = capture_side(width, scale, zoom, rtl, true);
-                        assert_eq!(old_hits.len(), 11);
+                        assert_eq!(old_hits.len(), 12);
                         assert_eq!(new_hits, old_hits, "rectangles AND clipped interaction areas: width={width} scale={scale} zoom={zoom} rtl={rtl}");
                         assert_eq!((old_body.top(), old_body.bottom()), (new_body.top(), new_body.bottom()));
                         assert!(new_body.width() >= old_body.width(), "the workspace cannot lose more width");

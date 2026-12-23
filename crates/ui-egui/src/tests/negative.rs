@@ -193,6 +193,18 @@ fn the_selector_picks_through_a_lens_warp() {
     assert_ne!(picked, plain, "a point near the edge moves through the warp");
 }
 
+/// The tool strip leads back to the panel without converting the photo or changing its edit.
+#[test]
+fn the_tool_strip_opens_the_panel() {
+    let mut h = demo();
+    let before = negative(&h);
+    h.app.ui.right = RightPanel::None;
+    h.settle(Duration::from_secs(5));
+    click(&mut h, "icon:negative");
+    assert_eq!(h.app.ui.right, RightPanel::Negative);
+    assert_eq!(negative(&h), before, "opening the panel edits nothing");
+}
+
 /// Arming the film-base pick shows the whole scan, so the rebate outside the crop can be clicked,
 /// and the click lands on the same scan point as the engine's own pick; afterwards the crop shows again.
 #[test]

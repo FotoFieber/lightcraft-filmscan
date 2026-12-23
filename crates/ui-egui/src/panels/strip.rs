@@ -1,4 +1,5 @@
-//! The vertical tool strip at the far right (Presets, Edit, Crop, Remove, Masking, Red Eye …).
+//! The vertical tool strip at the far right (Presets, Edit, Crop, Remove, Masking, Red Eye, Convert
+//! Negative …).
 
 use egui::vec2;
 use serde_json::json;
@@ -143,8 +144,8 @@ fn reveal_focused_button(ui: &mut egui::Ui) {
     ctx.request_discard("the keyboard focus moved to a tool-strip button out of view");
 }
 
-/// Height of the top group (Presets to More): nine buttons, two separators and the gaps between those eleven.
-const TOP_H: f32 = 9.0 * BUTTON_H + 2.0 * SEPARATOR_H + 10.0 * GAP;
+/// Height of the top group (Presets to More): ten buttons, two separators and the gaps between those twelve.
+const TOP_H: f32 = 10.0 * BUTTON_H + 2.0 * SEPARATOR_H + 11.0 * GAP;
 /// Height of a separator line.
 const SEPARATOR_H: f32 = 1.0;
 
@@ -167,6 +168,7 @@ fn top_group(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, has_photo: 
             ("remove", Icon::Eraser, RightPanel::Remove, "Remove (H)"),
             ("masking", Icon::Mask, RightPanel::Masking, "Masking (M)"),
             ("redeye", Icon::Eye, RightPanel::RedEye, "Red Eye"),
+            ("negative", Icon::FilmNegative, RightPanel::Negative, "Convert Negative"),
         ] {
             let on = app.ui.right == panel || (panel == RightPanel::Edit && app.ui.right == RightPanel::Profiles);
             let response = icon_button(ui, id, icon, sz, on, has_photo || on, tip);
@@ -296,13 +298,14 @@ mod tests {
         assert_eq!(info.top() - keywords.bottom(), GAP, "the bottom buttons are spaced like the top ones");
     }
 
-    const BUTTONS: [&str; 11] = [
+    const BUTTONS: [&str; 12] = [
         "icon:presets",
         "icon:edit",
         "icon:crop",
         "icon:remove",
         "icon:masking",
         "icon:redeye",
+        "icon:negative",
         "icon:versions",
         "icon:activity",
         "icon:more",
@@ -413,7 +416,7 @@ mod tests {
             }
             let before = buttons(&h);
             assert!(before[0].2, "{case}: Presets shows");
-            let (presets, more) = (before[0].1, before[8].1);
+            let (presets, more) = (before[0].1, before[9].1);
             assert!((more.bottom() - presets.top() - TOP_H).abs() < 0.5, "{case}: Presets to More is {TOP_H} high");
             wheel(&mut h, -2000.0);
             let after = buttons(&h);
@@ -426,7 +429,7 @@ mod tests {
                 assert!(before.iter().all(|b| b.2), "{case}: every button shows");
                 assert_eq!(before.iter().map(|b| b.1).collect::<Vec<_>>(), after.iter().map(|b| b.1).collect::<Vec<_>>(), "{case}: nothing scrolls");
                 let strip = h.view.ctx.content_rect(); // (the strip runs from under the top bar to the window's bottom)
-                let (top, bottom) = (presets.top() - Tokens::get(&h.view.ctx).top_bar_h, strip.bottom() - before[10].1.bottom());
+                let (top, bottom) = (presets.top() - Tokens::get(&h.view.ctx).top_bar_h, strip.bottom() - before[11].1.bottom());
                 assert!((top - bottom).abs() < 0.5, "{case}: Presets starts {top} below the strip's top, Info ends {bottom} above its bottom");
             }
         }
