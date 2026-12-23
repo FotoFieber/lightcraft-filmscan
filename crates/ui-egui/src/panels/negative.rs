@@ -233,7 +233,7 @@ pub(crate) const FORMATS: [(&str, &str); 9] = [
 ];
 
 /// The detectors Crop to Frame can use (value for `crop.toFilmFrame`'s `method`, label).
-pub(crate) const METHODS: [(&str, &str); 4] = [("auto", "Auto"), ("holder", "Film holder"), ("picture", "Picture"), ("camera", "Camera scan")];
+pub(crate) const METHODS: [(&str, &str); 4] = [("auto", "Auto"), ("holder", "Film holder"), ("picture", "Picture"), ("camera", "Film edge")];
 
 /// The labels of the two Crop to Frame choices.
 pub(crate) const FORMAT_LABEL: &str = "Film format";
@@ -242,8 +242,8 @@ pub(crate) const METHOD_LABEL: &str = "Method";
 /// The messages after Crop to Frame, by the method that found the frame.
 pub(crate) const CROPPED_FROM_HOLDER: &str = "Cropped to the frame found from the film holder";
 pub(crate) const CROPPED_FROM_PICTURE: &str = "Cropped to the frame found from the picture";
-pub(crate) const CROPPED_FROM_CAMERA: &str = "Cropped to the frame found on the camera scan";
-pub(crate) const CROPPED_FROM_SLIDE: &str = "Cropped to the frame found on the camera scan, read as a slide";
+pub(crate) const CROPPED_FROM_CAMERA: &str = "Cropped to the frame found from the film edge";
+pub(crate) const CROPPED_FROM_SLIDE: &str = "Cropped to the frame found from the film edge, read as a slide";
 
 /// The saved choice `value` when `options` has it, else the first (Auto): a settings file from
 /// another version may hold a name this one does not know.

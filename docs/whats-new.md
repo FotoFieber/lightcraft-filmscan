@@ -518,7 +518,7 @@
   and measures the scan again in the same step. The Film holder method reads the holder, the sprocket holes and the
   standard frame sizes of 35 mm and 120 film (the Film format choice states the format, or Auto detects it) and
   declines when unsure; the Picture method reads the picture against the film base, for scans with no film structure
-  such as a flatbed scan of one frame. Auto tries the holder first. The Camera scan method finds the picture's own
+  such as a flatbed scan of one frame. Auto tries the holder first. The Film edge method finds the picture's own
   edges on a scan made with a camera and measures with the film base its border shows; with the conversion off it
   crops a slide.
 - **Crop Selection to Frame** crops every selected photo to the frame of its own scan, in one undo step
@@ -526,7 +526,7 @@
 - Convert Negative acts on the selection: every selected frame that is not yet converted, shown and measured is converted and measured on its own scan, in one undo step, and the app says how many frames could not be measured. A frame already converted, shown and measured is left as it is.
 - Copy Settings, Sync and Create Preset list **Negative Measurement** apart from **Convert Negative**, both ticked by default. Pasting the conversion alone keeps each frame's own measurement and measures a frame that has none.
 - While the Film Base selector is active the whole scan shows, so the film's border can be picked on a cropped photo.
-- **Measure Selection as a Roll** measures the selected frames together and gives every frame that gave pixels that one measurement (`develop.negativeRoll`). Frames cropped with the Camera scan method keep the film base read on their border.
+- **Measure Selection as a Roll** measures the selected frames together and gives every frame that gave pixels that one measurement (`develop.negativeRoll`). Frames cropped with the Film edge method keep the film base read on their border.
 - The Advanced panel adds Border (how much of each edge the measurement leaves out, measured again when you release the slider), Color Separation, highlight, shadow and mid-tone tints (Hue, Amount and, for highlights and shadows, Reach) and Highlight and Shadow Roll-off. Border is `develop.negative`'s `border`; the others are `negative.*` controls. All are part of the photo's edit, and at their defaults the picture does not change.
 - The catalog format is now version 24 (the new Convert Negative controls). Once this version has opened a library,
   older versions refuse it, as with every format change.

@@ -1,4 +1,4 @@
-//! Crop to Frame's Camera scan method (`crop.toFilmFrame` with `method: camera`): the frame
+//! Crop to Frame's Film edge method (`crop.toFilmFrame` with `method: camera`): the frame
 //! [`lightcraft_pipeline::negative_frame`] finds on a camera scan, and the film base its rebate shows.
 
 use lightcraft_develop::{DevelopSettings, NegativeMeasurement};

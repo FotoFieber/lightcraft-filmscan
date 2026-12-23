@@ -1016,7 +1016,7 @@ impl RollRun {
 pub(super) struct FrameAsk {
     /// How far the crop is inset from the frame's edges, in percent of the shorter side.
     margin: f64,
-    /// `None`: the Camera scan method, a detector of the pipeline ([`negative_camera`]).
+    /// `None`: the Film edge method, a detector of the pipeline ([`negative_camera`]).
     method: Option<Method>,
     format: Option<Format>,
 }
@@ -1024,9 +1024,9 @@ pub(super) struct FrameAsk {
 /// A photo's settings cropped to the frame found on its scan, and measured there when it is converted.
 pub(super) struct FrameFound {
     pub settings: DevelopSettings,
-    /// The film base the Camera scan method read on a negative's rebate.
+    /// The film base the Film edge method read on a negative's rebate.
     pub base: Option<[f64; 3]>,
-    /// A converted negative found by the Camera scan method: the frames of a roll are compared.
+    /// A converted negative found by the Film edge method: the frames of a roll are compared.
     pub comparable: bool,
     /// The result but for the crop.
     pub report: Value,

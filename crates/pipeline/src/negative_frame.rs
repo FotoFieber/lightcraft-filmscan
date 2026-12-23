@@ -1,4 +1,4 @@
-//! Crop to Frame's Camera scan method: finds the picture on a camera scan of film, the straighten
+//! Crop to Frame's Film edge method: finds the picture on a camera scan of film, the straighten
 //! angle, and the film base colour its rebate (the unexposed border beside the picture) shows. The
 //! crop keeps the picture and leaves out the holder, the rebate and its sprocket holes.
 //!

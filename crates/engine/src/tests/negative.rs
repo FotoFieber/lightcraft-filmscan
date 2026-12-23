@@ -2022,7 +2022,7 @@ fn crop_to_frame_only_crops_when_the_conversion_is_off() {
     assert!(tight.rect.width() > wide.rect.width(), "a smaller margin crops closer: {tight:?} vs {wide:?}");
 }
 
-/// The Camera scan method crops to the picture and puts the film base it sees on the rebate, brighter than anything
+/// The Film edge method crops to the picture and puts the film base it sees on the rebate, brighter than anything
 /// inside the crop, into the measurement, where it applies without a pick and in Simple.
 #[test]
 fn the_camera_method_crops_and_measures_with_the_base_of_the_rebate() {
@@ -2052,7 +2052,7 @@ fn the_camera_method_crops_and_measures_with_the_base_of_the_rebate() {
     assert_eq!(s.develop_of(s.active().unwrap()).unwrap(), before, "one undo step for crop and measurement");
 }
 
-/// A slide is no negative: with the conversion off the Camera scan method looks for a picture against dark rebate, only
+/// A slide is no negative: with the conversion off the Film edge method looks for a picture against dark rebate, only
 /// crops, and says what it took the scan for.
 #[test]
 fn the_camera_method_reads_the_scan_as_a_slide_when_the_conversion_is_off() {
@@ -2689,7 +2689,7 @@ fn a_roll_with_film_bases_from_the_rebate_measures_relative_to_them() {
     };
     let (mut s, ids) = roll(light.iter().map(|k| scan(*k)).collect());
     s.execute("develop.negative", &json!({"photos": ids})).unwrap();
-    // as the Camera scan method stores it: the rebate, brighter than the crop, is base and black
+    // as the Film edge method stores it: the rebate, brighter than the crop, is base and black
     let rebate = |k: f32| lightcraft_pipeline::negative::scan_colour(BASE.map(|v| v * k)).map(|v| v * 0.99);
     for (id, k) in ids.iter().zip(light) {
         let mut d = (*s.develop_of(crate::PhotoId(*id)).unwrap()).clone();

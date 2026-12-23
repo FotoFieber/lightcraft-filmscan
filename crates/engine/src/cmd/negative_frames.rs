@@ -1,5 +1,5 @@
 //! Crop Selection to Frame (`crop.toFilmFrames`): Crop to Frame on several photos, each on its own scan, one undo step.
-//! Frames of a roll scanned in one holder sit alike on their scans, so an edge the Camera scan method found far off the
+//! Frames of a roll scanned in one holder sit alike on their scans, so an edge the Film edge method found far off the
 //! others' is moved to where the roll has it ([`agree`]).
 
 use std::sync::Arc;
