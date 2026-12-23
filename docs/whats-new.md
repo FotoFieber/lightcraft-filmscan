@@ -109,6 +109,12 @@
   error without them (issue #6116). `lightcraft-cli run`, `lightcraft-cli snapshot` and the MCP `command_batch`
   tool still count that as a failure. When saving works again, the message keeps saying which photos got no copy.
 
+### Import remembers where your copies go
+- The import review opens with the destination folder, folder structure (by day, by month, one folder or your custom
+  template, such as `{date:%Y}/{date:%m-%d}`), file-name template and **Copy as DNG** choice of your last import that
+  copied or moved photos, so they no longer have to be set again each time. They are kept with the library. If the remembered folder isn't
+  there (a drive not connected), copies go to the library's Originals and the review says so (issue #3951).
+
 ### Preview a Color Mixer band's range
 - Hold **Alt** (**Option** on a Mac) while dragging a **Hue**, **Saturation** or **Luminance** slider to see the
   selected colours against grey. The preview and histogram leave out that band's edits until you release Alt.
