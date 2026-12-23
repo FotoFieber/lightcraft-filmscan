@@ -406,6 +406,7 @@ pub fn poll_scan(app: &mut LightcraftApp, ctx: &egui::Context) {
     // says so rather than failing the import (issue #3951)
     if let Some(folder) = destination_missing.filter(|f| *f == d.destination) {
         d.destination.clear();
+        d.destination_gone = true;
         app.toast(ctx, crate::i18n::tr_format!("{folder} isn't available: copies go to the library's Originals", folder = folder));
     }
     d.set_transfer(task.copy, false);

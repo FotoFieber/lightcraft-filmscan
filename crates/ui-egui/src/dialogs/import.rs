@@ -156,6 +156,10 @@ pub struct ImportDialog {
     /// decisions and album ids belong to that catalog, so the review is not shown or confirmed in another.
     #[serde(skip)]
     pub library: Option<u64>,
+    /// The remembered destination was not there when the review opened (a drive not connected): the review
+    /// copies to the library's Originals instead, and confirming keeps the remembered folder.
+    #[serde(skip)]
+    pub destination_gone: bool,
 }
 
 /// A candidate's file type, as the review groups them: its format, or its extension when the
@@ -347,8 +351,11 @@ impl ImportDialog {
     /// The `library.preferences` `import` change that remembers this review's copy choices, or `None` when the
     /// library already remembers them (or nothing is copied).
     pub fn remembered(&self, defaults: &lightcraft_engine::import::ImportDefaults) -> Option<Value> {
-        let (destination, organize, template, rename) =
-            (self.destination.trim(), self.organize.as_str(), self.folder_template.trim(), self.rename.trim());
+        // (Originals in place of a folder that is gone is not the user's choice: the folder stays remembered until
+        // they pick another)
+        let kept = self.destination_gone && self.destination.trim().is_empty();
+        let destination = if kept { defaults.copy_destination.as_str() } else { self.destination.trim() };
+        let (organize, template, rename) = (self.organize.as_str(), self.folder_template.trim(), self.rename.trim());
         let same = defaults.copy_destination == destination
             && defaults.copy_organize == organize
             && defaults.copy_folder_template == template
@@ -782,6 +789,39 @@ mod tests {
         bad.folder_template = "{date:%Y}/../x".into();
         assert!(start(&mut app, &bad).is_err());
         assert_eq!(app.session.import_defaults.copy_folder_template, "{date:%Y}/{date:%m-%d}");
+    }
+
+    /// A remembered folder that was gone when the review opened (copies went to Originals) stays remembered when
+    /// that import is confirmed, so it is back at the next review once its drive is connected again.
+    #[test]
+    fn a_gone_destination_stays_remembered_when_the_import_is_confirmed() {
+        let defaults = lightcraft_engine::import::ImportDefaults { copy_destination: "H:\\Photos".into(), ..Default::default() };
+        let mut d = dialog();
+        d.recall_copy_choices(&defaults);
+        d.destination.clear();
+        d.destination_gone = true;
+        d.copy = true;
+        assert!(d.remembered(&defaults).is_none(), "nothing changed: nothing to save");
+        d.rename = "{seq:3}".into();
+        let saved = d.remembered(&defaults).expect("the new name is saved");
+        assert_eq!((&saved["copyDestination"], &saved["copyRename"]), (&json!("H:\\Photos"), &json!("{seq:3}")));
+        // picking a folder yourself replaces it
+        d.destination = "K:\\Other".into();
+        assert_eq!(d.remembered(&defaults).unwrap()["copyDestination"], "K:\\Other");
+    }
+
+    /// Every folder structure the review offers can be remembered.
+    #[test]
+    fn every_offered_folder_structure_is_remembered() {
+        let mut app = crate::LightcraftApp::new(lightcraft_engine::Session::new(), crate::Services { png: None, ..Default::default() });
+        for organize in ["month", "yearMonth", "flat", "date"] {
+            let mut d = dialog();
+            d.copy = true;
+            d.organize = organize.into();
+            start(&mut app, &d).unwrap();
+            app.import = None;
+            assert_eq!(app.session.import_defaults.copy_organize, organize);
+        }
     }
 
     /// `start` hands `library.import` a `recipe` only when the dialog has one.
