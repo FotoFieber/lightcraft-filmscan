@@ -41,6 +41,9 @@ fi
 
 # UI number-field tests expect a dot as the decimal separator.
 export LC_ALL=C
+# The Trash tests make folders with the shell's permissions, and the Trash refuses group-writable
+# ones, which a desktop's umask of 0002 makes.
+umask 022
 fonts="$root/target/fotofieber/craft-fonts"
 if [ -z "${CRAFT_FONTS_DIR:-}" ] && [ -d "$fonts" ]; then export CRAFT_FONTS_DIR="$fonts"; fi
 
