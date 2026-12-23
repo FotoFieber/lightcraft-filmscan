@@ -1513,7 +1513,7 @@ fn app_messages() -> std::collections::BTreeSet<String> {
         crate::panels::notices::SYSTEM_MENU_ROW_SHOWN,
     ]);
     // the activity rows of background jobs reach `tr` through the row's label
-    labels.extend([crate::negative_task::CONVERT_LABEL, crate::negative_task::ROLL_LABEL]);
+    labels.extend([crate::negative_task::CONVERT_LABEL, crate::negative_task::ROLL_LABEL, crate::negative_task::FRAMES_LABEL]);
     gaps::source_messages().into_iter().chain(labels.into_iter().map(str::to_string)).collect()
 }
 

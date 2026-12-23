@@ -831,3 +831,42 @@ fn wait_runs_the_negative_commands_in_place() {
     assert!(r.get("pending").is_none() && r["measured"].as_array().is_some_and(|p| p.len() == 3), "{r}");
     assert!(job_rows(&app).is_empty() && app.tasks.is_empty());
 }
+
+/// Crop Selection to Frame shows with several photos selected, uses the saved method, reads in the background, writes one
+/// undo step and says what it left alone.
+#[test]
+fn the_crop_selection_button_crops_every_frame_in_the_background() {
+    use lightcraft_engine::media::SourceLevel;
+    let mut h = demo();
+    let ids = select(&mut h, 3);
+    for id in &ids {
+        h.app.session.media.insert(lightcraft_catalog::PhotoId(*id), SourceLevel::Preview, std::sync::Arc::new(film_scan()));
+    }
+    h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
+    finish_job(&mut h.app, crate::negative_task::CONVERT_LABEL);
+    h.settle(SETTLE);
+    choose(&mut h, "negative-frameMethod", "camera");
+    let crop = |h: &Headless, id: u64| h.app.session.develop_of(lightcraft_catalog::PhotoId(id)).unwrap().crop.geometry;
+    let full = lightcraft_geom::CropGeometry::default();
+    let before: Vec<_> = ids.iter().map(|id| crop(&h, *id)).collect();
+    let todo = before.iter().filter(|g| **g == full).count();
+    assert!(todo > 0);
+    let commits = h.app.session.commits();
+    click_unsettled(&mut h, "button:negative-crop-frames");
+    assert_eq!(job_rows(&h.app), [("cropToFrames", crate::negative_task::FRAMES_LABEL.to_string(), true)]);
+    assert!(h.app.run("develop.negativeRoll", json!({})).is_err(), "one job at a time");
+    finish_job(&mut h.app, crate::negative_task::FRAMES_LABEL);
+    assert_eq!(h.app.session.commits(), commits + 1);
+    assert!(ids.iter().all(|id| crop(&h, *id) != full));
+    let toast = toast_text(&h);
+    assert!(toast.contains(&format!("Cropped {todo} photo")), "{toast}");
+    // again: all have a crop now, which is said and kept
+    let now: Vec<_> = ids.iter().map(|id| crop(&h, *id)).collect();
+    h.settle(SETTLE);
+    click_unsettled(&mut h, "button:negative-crop-frames");
+    assert!(toast_text(&h).contains("crop already"), "{}", toast_text(&h));
+    assert_eq!(ids.iter().map(|id| crop(&h, *id)).collect::<Vec<_>>(), now);
+    select(&mut h, 1);
+    h.settle(SETTLE);
+    assert!(!h.app.widgets.iter().any(|(w, _)| w == "button:negative-crop-frames"));
+}

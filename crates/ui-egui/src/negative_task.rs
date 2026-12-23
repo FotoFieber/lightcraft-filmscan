@@ -1,4 +1,4 @@
-//! Batch Convert Negative and Measure Selection as a Roll read their frames on a worker thread (a selection of
+//! Batch Convert Negative, Measure Selection as a Roll and Crop Selection to Frame read their frames on a worker thread (a selection of
 //! raws used to freeze the window), with a row in the activity stack that counts the frames and can stop. The
 //! result is written back on the UI thread as one undo step, unless the library, the history or a frame's
 //! settings moved meanwhile. Agents get the same with `wait: true`, which runs the engine's command in place.
@@ -6,6 +6,7 @@
 use std::sync::{Arc, atomic::AtomicBool};
 
 use lightcraft_engine::cmd::negative::{ConvertPlan, RollPlan};
+use lightcraft_engine::cmd::negative_frames::{FramesPlan, FramesRun};
 use serde_json::{Value, json};
 
 use crate::{CommandError, LightcraftApp};
@@ -16,15 +17,22 @@ const CONVERT_KIND: &str = "convertNegatives";
 /// The activity row of a roll measurement, and its kind.
 pub const ROLL_LABEL: &str = "Measuring the roll";
 const ROLL_KIND: &str = "measureRoll";
+/// The activity row of Crop Selection to Frame, and its kind.
+pub const FRAMES_LABEL: &str = "Finding the frames";
+const FRAMES_KIND: &str = "cropToFrames";
 
 /// `develop.negative` of several photos and `develop.negativeRoll` from the app: the frames are read in the
 /// background → `{pending: true, photos, frames}` for a conversion, `{pending: true, frames}` for a roll. `None` hands
 /// the command to the engine, which answers it in place: with `wait: true`, when the call is not a conversion of
 /// several photos, or when its list names one photo more than once (a single photo).
 pub(crate) fn command(app: &mut LightcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+    let frames = id == "crop.toFilmFrames";
     let roll = id == "develop.negativeRoll";
-    if !(roll || id == "develop.negative") || p.get("wait").and_then(Value::as_bool) == Some(true) {
+    if !(frames || roll || id == "develop.negative") || p.get("wait").and_then(Value::as_bool) == Some(true) {
         return None;
+    }
+    if frames {
+        return Some(start_frames(app, p));
     }
     // (a single photo, with or without a list, answers at once with its own result)
     if !roll && p.get("photos").and_then(Value::as_array).is_none_or(|photos| photos.len() < 2) {
@@ -34,6 +42,9 @@ pub(crate) fn command(app: &mut LightcraftApp, id: &str, p: &Value) -> Option<Re
 }
 
 fn start(app: &mut LightcraftApp, id: &'static str, p: &Value, roll: bool) -> Option<Result<Value, String>> {
+    if app.tasks.is_running(FRAMES_LABEL) {
+        return Some(Err(frames_running()));
+    }
     if app.tasks.is_running(CONVERT_LABEL) || app.tasks.is_running(ROLL_LABEL) {
         return Some(Err(crate::i18n::tr("A negative conversion or roll measurement is already running").to_string()));
     }
@@ -74,6 +85,30 @@ fn start(app: &mut LightcraftApp, id: &'static str, p: &Value, roll: bool) -> Op
         crate::tasks::spawn_tracked(app, CONVERT_LABEL, CONVERT_KIND, cancel, work, done)
             .map(|()| json!({"pending": true, "photos": photos, "frames": frames})),
     )
+}
+
+fn frames_running() -> String {
+    crate::i18n::tr("The frames of a selection are being found: wait for that to end, or stop it").to_string()
+}
+
+/// `crop.toFilmFrames` in the background → `{pending: true, frames}`.
+fn start_frames(app: &mut LightcraftApp, p: &Value) -> Result<Value, String> {
+    if app.tasks.is_running(FRAMES_LABEL) {
+        return Err(frames_running());
+    }
+    if app.tasks.is_running(CONVERT_LABEL) || app.tasks.is_running(ROLL_LABEL) {
+        return Err(crate::i18n::tr("A negative conversion or roll measurement is already running").to_string());
+    }
+    let plan = FramesPlan::new(&mut app.session, p).map_err(|e| e.to_string())?;
+    let frames = plan.frames();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let (flag, stopped, params) = (cancel.clone(), cancel.clone(), p.clone());
+    let work = move |task: lightcraft_engine::activity::TaskHandle| plan.run(&flag, &|done, total| task.progress(done, total));
+    let done = move |app: &mut LightcraftApp, ctx: &egui::Context, run: Option<FramesRun>| match run {
+        Some(run) if !is_set(&stopped) => finish(app, ctx, "crop.toFilmFrames", &params, |s| run.apply(s)),
+        _ => app.toast(ctx, crate::i18n::tr("Finding the frames stopped, nothing was changed")),
+    };
+    crate::tasks::spawn_tracked(app, FRAMES_LABEL, FRAMES_KIND, cancel, work, done).map(|()| json!({"pending": true, "frames": frames}))
 }
 
 /// Whether the row's ✕ (or `activity.cancel`) was used: a job stopped after its last frame writes nothing either.

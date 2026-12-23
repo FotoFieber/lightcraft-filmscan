@@ -173,7 +173,7 @@ pub(super) fn try_measure_scan(
 /// The area of the scan `src` that photo settings `d` measure: the scan oriented and cropped as the render shows it,
 /// straightened when the crop is turned. `border` only decides whether the crop has a sample to measure. A crop with no
 /// pixels at the size of the scan is an error.
-fn frame_scan(src: &lightcraft_raster::Rgb32f, d: &DevelopSettings, border: f64, c: &str) -> Result<lightcraft_raster::Rgb32f> {
+pub(super) fn frame_scan(src: &lightcraft_raster::Rgb32f, d: &DevelopSettings, border: f64, c: &str) -> Result<lightcraft_raster::Rgb32f> {
     let angle = d.crop.geometry.angle;
     if angle.is_finite() && angle != 0.0 {
         // A turned crop is not a box of the scan: sample the straightened crop, as the render does.
@@ -369,7 +369,7 @@ pub(crate) struct Unmeasured {
 pub(crate) type Found = std::result::Result<lightcraft_develop::NegativeMeasurement, Unmeasured>;
 
 /// The reason an error gives, without the command it came from.
-fn reason(e: crate::EngineError) -> String {
+pub(super) fn reason(e: crate::EngineError) -> String {
     match e {
         crate::EngineError::BadParams { msg, .. } => msg,
         e => e.to_string(),
@@ -414,7 +414,7 @@ pub(crate) fn measure_each(s: &mut Session, asked: &[(crate::PhotoId, std::sync:
 }
 
 /// The photos a command acts on: `photos` (photo ids, each once), else the active photo.
-fn photos_param(s: &Session, p: &Value, c: &str) -> Result<Vec<crate::PhotoId>> {
+pub(super) fn photos_param(s: &Session, p: &Value, c: &str) -> Result<Vec<crate::PhotoId>> {
     match p.get("photos") {
         None | Some(Value::Null) => Ok(vec![s.active().ok_or_else(|| bad(c, "no active photo"))?]),
         Some(Value::Array(a)) => {
@@ -601,7 +601,7 @@ struct Plan {
 
 /// A batch does not run while a slider drag is open on one of its photos: ending the drag would commit it even if the
 /// batch then fails, and its setter could sync the drag's edit to photos the batch was not given.
-fn refuse_during_drag(s: &Session, ids: &[crate::PhotoId], c: &str) -> Result<()> {
+pub(super) fn refuse_during_drag(s: &Session, ids: &[crate::PhotoId], c: &str) -> Result<()> {
     match s.interaction.as_ref().filter(|i| ids.contains(&i.photo)) {
         Some(i) => Err(bad(c, format!("photo {} has a slider drag in progress: end or cancel it first", i.photo.0))),
         None => Ok(()),
@@ -610,19 +610,19 @@ fn refuse_during_drag(s: &Session, ids: &[crate::PhotoId], c: &str) -> Result<()
 
 /// What a batch conversion or a roll checks before it writes, as it was when the command was planned: the library, the
 /// commit count (an undo moves it) and each target's settings (a live edit changes them without a commit).
-struct Unchanged {
+pub(super) struct Unchanged {
     library: u64,
     commits: u64,
     settings: Vec<(crate::PhotoId, std::sync::Arc<DevelopSettings>)>,
 }
 
 impl Unchanged {
-    fn of(s: &Session, settings: Vec<(crate::PhotoId, std::sync::Arc<DevelopSettings>)>) -> Unchanged {
+    pub(super) fn of(s: &Session, settings: Vec<(crate::PhotoId, std::sync::Arc<DevelopSettings>)>) -> Unchanged {
         Unchanged { library: s.library_generation(), commits: s.commits(), settings }
     }
 
     /// An error that says nothing was changed when the library, the history or a target's settings moved since the plan.
-    fn check(&self, s: &Session, c: &str) -> Result<()> {
+    pub(super) fn check(&self, s: &Session, c: &str) -> Result<()> {
         let moved = self.settings.iter().any(|(id, before)| s.develop_of(*id).is_none_or(|now| now != *before));
         if s.library_generation() != self.library || s.commits() != self.commits || moved {
             return Err(bad(c, "the selection changed while its frames were read, so nothing was changed; try again"));
@@ -636,7 +636,7 @@ impl Unchanged {
 /// total)` follows each frame, a frame that failed to load too, from the calling thread, so the counts arrive in order
 /// (a batch's frames are counted when the batch ends). Stops between frames when `cancel` is set (`None`); else the photos' facts the decoders
 /// read, for [`Session::learn_from_reads`].
-fn read_batches<T: Send>(
+pub(super) fn read_batches<T: Send>(
     reads: &[crate::media::FrameRead],
     cancel: &std::sync::atomic::AtomicBool,
     progress: &(dyn Fn(u64, u64) + Sync),
@@ -997,6 +997,132 @@ impl RollRun {
     }
 }
 
+/// How Crop to Frame looks for the frame, as `crop.toFilmFrame` and `crop.toFilmFrames` are asked.
+pub(super) struct FrameAsk {
+    /// How far the crop is inset from the frame's edges, in percent of the shorter side.
+    margin: f64,
+    /// `None`: the Camera scan method, a detector of the pipeline ([`negative_camera`]).
+    method: Option<Method>,
+    format: Option<Format>,
+}
+
+/// A photo's settings cropped to the frame found on its scan, and measured there when it is converted.
+pub(super) struct FrameFound {
+    pub settings: DevelopSettings,
+    /// The film base the Camera scan method read on a negative's rebate.
+    pub base: Option<[f64; 3]>,
+    /// A converted negative found by the Camera scan method: the frames of a roll are compared.
+    pub comparable: bool,
+    /// The result but for the crop.
+    pub report: Value,
+}
+
+impl FrameFound {
+    pub(super) fn json(&self) -> Value {
+        let g = self.settings.crop.geometry;
+        let mut out = self.report.clone();
+        out["rect"] = json!([g.rect.x0, g.rect.y0, g.rect.x1, g.rect.y1]);
+        out["angle"] = json!(g.angle);
+        out
+    }
+}
+
+impl FrameAsk {
+    pub(super) fn parse(p: &Value, c: &str) -> Result<FrameAsk> {
+        let margin = match p.get("margin") {
+            None | Some(Value::Null) => 1.0,
+            Some(v) => match v.as_f64() {
+                Some(m) if m.is_finite() && (0.0..=10.0).contains(&m) => m,
+                _ => return Err(bad(c, "`margin` must be a number from 0 to 10 (%)")),
+            },
+        };
+        let method = match p.get("method") {
+            None | Some(Value::Null) => Some(Method::Auto),
+            Some(Value::String(m)) if m == negative_camera::METHOD => None,
+            Some(Value::String(m)) => {
+                Some(Method::from_name(m).ok_or_else(|| bad(c, format!("unknown method {m} (auto, holder, picture or camera)")))?)
+            }
+            Some(m) => return Err(bad(c, format!("unknown method {m} (auto, holder, picture or camera)"))),
+        };
+        let format = match p.get("format") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(f)) if f == "auto" => None,
+            Some(Value::String(f)) => Some(
+                Format::from_name(f).ok_or_else(|| bad(c, format!("unknown format {f} (auto, 35mm, half, pano, 6x4.5, 6x6, 6x7, 6x8 or 6x9)")))?,
+            ),
+            Some(f) => return Err(bad(c, format!("unknown format {f} (auto, 35mm, half, pano, 6x4.5, 6x6, 6x7, 6x8 or 6x9)"))),
+        };
+        Ok(FrameAsk { margin, method, format })
+    }
+
+    /// `before` cropped to the frame found on its scan `src`, or why there is none.
+    pub(super) fn crop(&self, src: &lightcraft_raster::Rgb32f, before: &DevelopSettings, c: &str) -> Result<FrameFound> {
+        let Some(method) = self.method else {
+            return negative_camera::crop(src, before, self.margin / 100.0, self.format, c);
+        };
+        // the oriented scan, whatever the crop is now
+        let mut d = before.clone();
+        let o = src.oriented(d.orientation);
+        let pixels = lightcraft_pipeline::negative::scan_values(&o);
+        // The film base the user picked, else the one the scan shows. The measured base is not
+        // used: before the crop it is read from a scan with the holder and the sprocket
+        // holes in it, and can be the brightness of a hole.
+        let known = d.negative.base.map(|b| b.map(|v| v as f32));
+        let margin = (self.margin / 100.0) as f32;
+        let find = |base| lightcraft_pipeline::negative::film::find_frame(&pixels, o.width, o.height, base, margin, self.format, method);
+        // A base that finds no frame is not the end: the scan's own base is tried, and the result says so.
+        let mut note = None;
+        let frame = match known.map(|b| find(Some(b))) {
+            Some(Ok(f)) => f,
+            Some(Err(picked)) => match find(None) {
+                Ok(f) => {
+                    note = Some(format!("the picked film base found no frame ({picked}): the base estimated from the scan was used"));
+                    f
+                }
+                Err(e) => {
+                    return Err(bad(c, format!("{e} (method tried: {}; with the picked film base: {picked})", method.name())));
+                }
+            },
+            None => find(None).map_err(|e| bad(c, format!("{e} (method tried: {})", method.name())))?,
+        };
+        let (w, h) = (o.width as f64, o.height as f64);
+        let [x0, y0, x1, y1] = frame.rect.map(f64::from);
+        let angle = (f64::from(frame.angle) * 100.0).round() / 100.0;
+        d.crop.geometry = CropGeometry { rect: lightcraft_geom::Rect::new(x0, y0, x1, y1), angle }.constrained(w, h);
+        let mut measured = false;
+        let mut not_measured = None;
+        if lightcraft_pipeline::negative::enabled(&d) {
+            // (the crop is stored with this measurement, so one undo step takes back both)
+            // A crop that can't be measured keeps the frame found, as when the conversion is switched on.
+            match try_measure_scan(src, &d, d.negative.measure_border, d.negative.measure_neutral, c)? {
+                Ok(m) => {
+                    d.negative.measured = Some(m);
+                    measured = true;
+                }
+                Err(why) => {
+                    // the measurement kept would be of another crop: the conversion uses the preset's levels
+                    d.negative.measured = None;
+                    not_measured = Some(why);
+                }
+            }
+        }
+        let mut out = json!({ "measured": measured, "method": frame.method.name() });
+        if let Some(f) = frame.format {
+            out["format"] = json!(f.name());
+        }
+        if let Some(q) = frame.confidence {
+            out["confidence"] = json!(q);
+        }
+        if let Some(why) = not_measured {
+            out["notMeasured"] = json!(why);
+        }
+        if let Some(note) = note {
+            out["note"] = json!(note);
+        }
+        Ok(FrameFound { settings: d, base: None, comparable: false, report: out })
+    }
+}
+
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec {
@@ -1076,99 +1202,14 @@ pub fn specs() -> Vec<CommandSpec> {
                 if s.interaction.as_ref().is_some_and(|i| i.photo == id) {
                     return Err(bad(c, format!("photo {} has a slider drag in progress: end or cancel it first", id.0)));
                 }
-                let margin = match p.get("margin") {
-                    None | Some(Value::Null) => 1.0,
-                    Some(v) => match v.as_f64() {
-                        Some(m) if m.is_finite() && (0.0..=10.0).contains(&m) => m,
-                        _ => return Err(bad(c, "`margin` must be a number from 0 to 10 (%)")),
-                    },
-                };
-                let method = match p.get("method") {
-                    None | Some(Value::Null) => Method::Auto,
-                    // (a detector of the pipeline, called below)
-                    Some(Value::String(m)) if m == negative_camera::METHOD => Method::Auto,
-                    Some(Value::String(m)) => {
-                        Method::from_name(m).ok_or_else(|| bad(c, format!("unknown method {m} (auto, holder, picture or camera)")))?
-                    }
-                    Some(m) => return Err(bad(c, format!("unknown method {m} (auto, holder, picture or camera)"))),
-                };
-                let format = match p.get("format") {
-                    None | Some(Value::Null) => None,
-                    Some(Value::String(f)) if f == "auto" => None,
-                    Some(Value::String(f)) => Some(
-                        Format::from_name(f)
-                            .ok_or_else(|| bad(c, format!("unknown format {f} (auto, 35mm, half, pano, 6x4.5, 6x6, 6x7, 6x8 or 6x9)")))?,
-                    ),
-                    Some(f) => return Err(bad(c, format!("unknown format {f} (auto, 35mm, half, pano, 6x4.5, 6x6, 6x7, 6x8 or 6x9)"))),
-                };
-                if str_param(p, "method") == Some(negative_camera::METHOD) {
-                    return negative_camera::crop(s, id, margin / 100.0, format, c);
-                }
-                // the oriented scan, whatever the crop is now
+                let ask = FrameAsk::parse(p, c)?;
                 let src = s.source_now(id, SCAN).map_err(|e| bad(c, e))?;
-                let mut d = (*s.develop_of(id).unwrap_or_default()).clone();
-                let o = src.oriented(d.orientation);
-                let pixels = lightcraft_pipeline::negative::scan_values(&o);
-                // The film base the user picked, else the one the scan shows. The measured base is not
-                // used: before the crop it is read from a scan with the holder and the sprocket
-                // holes in it, and can be the brightness of a hole.
-                let known = d.negative.base.map(|b| b.map(|v| v as f32));
-                let margin = (margin / 100.0) as f32;
-                let find = |base| lightcraft_pipeline::negative::film::find_frame(&pixels, o.width, o.height, base, margin, format, method);
-                // A base that finds no frame is not the end: the scan's own base is tried, and the result says so.
-                let mut note = None;
-                let frame = match known.map(|b| find(Some(b))) {
-                    Some(Ok(f)) => f,
-                    Some(Err(picked)) => match find(None) {
-                        Ok(f) => {
-                            note = Some(format!("the picked film base found no frame ({picked}): the base estimated from the scan was used"));
-                            f
-                        }
-                        Err(e) => {
-                            return Err(bad(c, format!("{e} (method tried: {}; with the picked film base: {picked})", method.name())));
-                        }
-                    },
-                    None => find(None).map_err(|e| bad(c, format!("{e} (method tried: {})", method.name())))?,
-                };
-                let (w, h) = (o.width as f64, o.height as f64);
-                let [x0, y0, x1, y1] = frame.rect.map(f64::from);
-                let angle = (f64::from(frame.angle) * 100.0).round() / 100.0;
-                d.crop.geometry = CropGeometry { rect: lightcraft_geom::Rect::new(x0, y0, x1, y1), angle }.constrained(w, h);
-                let mut measured = false;
-                let mut not_measured = None;
-                if lightcraft_pipeline::negative::enabled(&d) {
-                    // (the crop is stored with this measurement, so one undo step takes back both)
-                    // A crop that can't be measured keeps the frame found, as when the conversion is switched on.
-                    match try_measure_scan(&src, &d, d.negative.measure_border, d.negative.measure_neutral, c)? {
-                        Ok(m) => {
-                            d.negative.measured = Some(m);
-                            measured = true;
-                        }
-                        Err(why) => {
-                            // the measurement kept would be of another crop: the conversion uses the preset's levels
-                            d.negative.measured = None;
-                            not_measured = Some(why);
-                        }
-                    }
-                }
-                let r = d.crop.geometry.rect;
+                let found = ask.crop(&src, &s.develop_of(id).unwrap_or_default(), c)?;
+                let out = found.json();
                 // A detected frame belongs to this scan: it goes to this photo only (the explicit-target path), not to the
                 // other selected photos through Auto Sync.
-                if let Some(op) = s.develop_op(id, d, "Crop to Frame") {
+                if let Some(op) = s.develop_op(id, found.settings, "Crop to Frame") {
                     s.commit("Crop to Frame", op)?;
-                }
-                let mut out = json!({ "rect": [r.x0, r.y0, r.x1, r.y1], "angle": angle, "measured": measured, "method": frame.method.name() });
-                if let Some(f) = frame.format {
-                    out["format"] = json!(f.name());
-                }
-                if let Some(q) = frame.confidence {
-                    out["confidence"] = json!(q);
-                }
-                if let Some(why) = not_measured {
-                    out["notMeasured"] = json!(why);
-                }
-                if let Some(note) = note {
-                    out["note"] = json!(note);
                 }
                 Ok(out)
             }

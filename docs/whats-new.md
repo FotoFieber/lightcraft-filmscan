@@ -473,6 +473,8 @@
   such as a flatbed scan of one frame. Auto tries the holder first. The Camera scan method finds the picture's own
   edges on a scan made with a camera and measures with the film base its border shows; with the conversion off it
   crops a slide.
+- **Crop Selection to Frame** crops every selected photo to the frame of its own scan, in one undo step
+  (`crop.toFilmFrames`). A photo that has a crop already keeps it.
 - Convert Negative acts on the selection: every selected frame that is not yet converted, shown and measured is converted and measured on its own scan, in one undo step, and the app says how many frames could not be measured. A frame already converted, shown and measured is left as it is.
 - Copy Settings, Sync and Create Preset list **Negative Measurement** apart from **Convert Negative**, both ticked by default. Pasting the conversion alone keeps each frame's own measurement and measures a frame that has none.
 - **Measure Selection as a Roll** measures the selected frames together and gives every frame that gave pixels that one measurement (`develop.negativeRoll`).

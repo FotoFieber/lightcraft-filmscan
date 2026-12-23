@@ -1,14 +1,16 @@
 //! Crop to Frame's Camera scan method (`crop.toFilmFrame` with `method: camera`): the frame
 //! [`lightcraft_pipeline::negative_frame`] finds on a camera scan, and the film base its rebate shows.
 
+use lightcraft_develop::{DevelopSettings, NegativeMeasurement};
 use lightcraft_geom::{CropGeometry, MIN_CROP_FRACTION};
 use lightcraft_pipeline::negative::film::Format;
 use lightcraft_pipeline::negative_frame::{self, Frame};
-use serde_json::{Value, json};
+use lightcraft_raster::Rgb32f;
+use serde_json::json;
 
 use super::bad;
-use super::negative::{SCAN, try_measure_scan};
-use crate::{PhotoId, Result, Session};
+use super::negative::{FrameFound, try_measure_scan};
+use crate::Result;
 
 /// The name of the method, in the command and in its result.
 pub(super) const METHOD: &str = "camera";
@@ -27,12 +29,10 @@ fn ratio(f: Format) -> f64 {
     }
 }
 
-/// Crops photo `id` to the frame found, inset by `margin` (a share of the shorter side), and with the conversion on
-/// measures it there: one undo step. A film base seen on the rebate replaces the measured one, which is only the
-/// brightest film inside the crop. With the conversion off the scan is read as a slide.
-pub(super) fn crop(s: &mut Session, id: PhotoId, margin: f64, format: Option<Format>, c: &str) -> Result<Value> {
-    let src = s.source_now(id, SCAN).map_err(|e| bad(c, e))?;
-    let mut d = (*s.develop_of(id).unwrap_or_default()).clone();
+/// `before` cropped to the frame found on its scan, inset by `margin` (a share of the shorter side), and with the
+/// conversion on measured there. With the conversion off the scan is read as a slide.
+pub(super) fn crop(src: &Rgb32f, before: &DevelopSettings, margin: f64, format: Option<Format>, c: &str) -> Result<FrameFound> {
+    let mut d = before.clone();
     let o = src.oriented(d.orientation);
     let (w, h) = (o.width as f64, o.height as f64);
     let converts = lightcraft_pipeline::negative::enabled(&d);
@@ -50,34 +50,38 @@ pub(super) fn crop(s: &mut Session, id: PhotoId, margin: f64, format: Option<For
     let angle = (frame.angle * 100.0).round() / 100.0;
     let geometry = CropGeometry { rect, angle }.constrained(w, h);
     d.crop.geometry = geometry;
-    let mut not_measured = None;
+    let mut report = json!({ "measured": false, "method": METHOD, "film": film });
+    let base = frame.base.filter(|_| converts);
+    if let Some(base) = base {
+        report["base"] = json!(base);
+    }
     if converts {
         // A crop that can't be measured keeps the frame found, with the preset's levels, as for the other methods.
-        match try_measure_scan(&src, &d, d.negative.measure_border, d.negative.measure_neutral, c)? {
-            Ok(mut m) => {
-                if let Some(base) = frame.base {
-                    (m.base, m.black) = (base, base);
-                }
+        match measured(src, &d, base, c)? {
+            Ok(m) => {
                 d.negative.measured = Some(m);
+                report["measured"] = json!(true);
             }
             Err(why) => {
                 d.negative.measured = None;
-                not_measured = Some(why);
+                report["notMeasured"] = json!(why);
             }
         }
     }
-    // (a detected frame belongs to this scan: never to the other selected photos through Auto Sync)
-    if let Some(op) = s.develop_op(id, d, "Crop to Frame") {
-        s.commit("Crop to Frame", op)?;
-    }
-    let r = geometry.rect;
-    let mut out =
-        json!({ "rect": [r.x0, r.y0, r.x1, r.y1], "angle": angle, "measured": converts && not_measured.is_none(), "method": METHOD, "film": film });
-    if let Some(base) = frame.base.filter(|_| converts) {
-        out["base"] = json!(base);
-    }
-    if let Some(why) = not_measured {
-        out["notMeasured"] = json!(why);
-    }
-    Ok(out)
+    Ok(FrameFound { settings: d, base, comparable: converts, report })
+}
+
+/// The measurement of `d`'s crop. A film base seen on the rebate replaces the measured one, which is only the brightest
+/// film inside the crop.
+pub(super) fn measured(
+    src: &Rgb32f,
+    d: &DevelopSettings,
+    base: Option<[f64; 3]>,
+    c: &str,
+) -> Result<std::result::Result<NegativeMeasurement, String>> {
+    let found = try_measure_scan(src, d, d.negative.measure_border, d.negative.measure_neutral, c)?;
+    Ok(found.map(|m| match base {
+        Some(base) => NegativeMeasurement { base, black: base, ..m },
+        None => m,
+    }))
 }

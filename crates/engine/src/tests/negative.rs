@@ -2088,6 +2088,49 @@ fn the_camera_method_reads_the_scan_as_a_slide_when_the_conversion_is_off() {
     assert_eq!(crop_of(&s), kept);
 }
 
+/// Crop Selection to Frame crops each photo on its own scan in one undo step, leaves a photo that has a crop alone, and says
+/// which photo showed no frame.
+#[test]
+fn crop_selection_to_frame_crops_each_scan_and_keeps_a_crop_that_is_there() {
+    let mut s = Session::with_demo();
+    let ids: Vec<_> = s.visible_cloned().into_iter().take(4).collect();
+    let select = |s: &mut Session, id: crate::PhotoId| s.execute("library.select", &json!({"ids": [id.0], "active": id.0})).unwrap();
+    for (id, frame, angle) in [(ids[0], Some(FRAME), 0.0), (ids[1], Some(FRAME), 4.0), (ids[2], Some(FRAME), 0.0), (ids[3], None, 0.0)] {
+        select(&mut s, id);
+        insert_film_scan(&mut s, frame, angle);
+    }
+    let geometry = |s: &Session, i: usize| s.develop_of(ids[i]).unwrap().crop.geometry;
+    // the third photo has a crop of the user's own
+    select(&mut s, ids[2]);
+    s.execute("crop.set", &json!({"rect": [0.3, 0.3, 0.6, 0.6]})).unwrap();
+    let own = geometry(&s, 2);
+    assert_ne!(own, lightcraft_geom::CropGeometry::default());
+    let all: Vec<u64> = ids.iter().map(|id| id.0).collect();
+    s.execute("library.select", &json!({"ids": all, "active": all[0]})).unwrap();
+    s.execute("develop.negative", &json!({"photos": all[..2]})).unwrap();
+    for method in ["camera", "picture"] {
+        let commits = s.commits();
+        let r = s.execute("crop.toFilmFrames", &json!({"method": method})).unwrap();
+        assert_eq!(s.commits(), commits + 1, "one undo step: {r}");
+        let of = |key: &str| r[key].as_array().unwrap().iter().map(|v| v.get("id").unwrap_or(v).as_u64().unwrap()).collect::<Vec<_>>();
+        assert_eq!((of("cropped"), of("croppedAlready"), of("failed")), (all[..2].to_vec(), vec![all[2]], vec![all[3]]), "{r}");
+        for (i, angle) in [(0, 0.0), (1, 4.0)] {
+            assert!(inside_frame(&geometry(&s, i), angle), "{method} {i}: {:?}", geometry(&s, i));
+            assert!((geometry(&s, i).angle - f64::from(angle)).abs() < 0.5, "its own angle");
+        }
+        assert_eq!(geometry(&s, 2), own);
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(geometry(&s, 0), lightcraft_geom::CropGeometry::default());
+    }
+    // nothing to crop, and nothing found: errors that change nothing
+    for (id, why) in [(all[2], "crop already"), (all[3], "no frame found")] {
+        let commits = s.commits();
+        let e = s.execute("crop.toFilmFrames", &json!({"photos": [id], "method": "camera"})).unwrap_err().to_string();
+        assert!(e.contains(why), "{e}");
+        assert_eq!(s.commits(), commits);
+    }
+}
+
 /// A detected frame belongs to the scan it was found on: Auto Sync does not carry it to the other selected photos.
 #[test]
 fn crop_to_frame_does_not_sync_the_crop_to_the_selection() {

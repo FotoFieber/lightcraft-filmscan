@@ -424,6 +424,15 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
             }
             done_button(app, ui);
         });
+        // (several frames selected: each cropped on its own scan, with the choices above)
+        if app.session.selected().len() > 1 && text_button(ui, "negative-crop-frames", "Crop Selection to Frame", false).clicked() {
+            let format = known(&app.ui.settings.film_format, &FORMATS).to_string();
+            let method = known(&app.ui.settings.frame_method, &METHODS).to_string();
+            app.end_drag();
+            if let Err(e) = app.run("crop.toFilmFrames", json!({"format": format, "method": method})) {
+                app.toast_error(ui.ctx(), e);
+            }
+        }
         // (several frames selected: the roll's frames measured together, one measurement for all of them)
         if app.session.selected().len() > 1 && text_button(ui, "negative-roll", "Measure Selection as a Roll", false).clicked() {
             // (a slider drag still open on one of the frames would make the command refuse)

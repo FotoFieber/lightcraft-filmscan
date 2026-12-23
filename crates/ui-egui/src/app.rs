@@ -491,6 +491,12 @@ impl LightcraftApp {
             let until = self.tick_now() + 6.0;
             self.ui.toast = Some((message, until, None));
         }
+        if id == "crop.toFilmFrames"
+            && let Some(v) = r.as_ref().ok()
+            && v.get("pending").is_none()
+        {
+            self.toast_frames(v);
+        }
         if id == "develop.negativeRoll"
             && let Some(v) = r.as_ref().ok()
         {
@@ -509,6 +515,29 @@ impl LightcraftApp {
             let until = self.tick_now() + 6.0;
             self.ui.toast = Some((message, until, None));
         }
+    }
+
+    /// What Crop Selection to Frame did, with the photos it left as they were.
+    fn toast_frames(&mut self, v: &Value) {
+        let count = |key: &str| v.get(key).and_then(Value::as_array).map_or(0, Vec::len);
+        let (cropped, failed, already) = (count("cropped"), count("failed"), count("croppedAlready"));
+        let mut parts = vec![i18n::tr_format!("Cropped {count} photo{} to the frame.", i18n::plural_s(cropped), count = cropped)];
+        if failed > 0 {
+            parts.push(i18n::tr_format!("No frame found on {count}.", count = failed));
+        }
+        if already > 0 {
+            parts.push(i18n::tr_format!("{count} had a crop already and kept it.", count = already));
+        }
+        let agreed = count("agreed");
+        if agreed > 0 {
+            parts.push(i18n::tr_format!("{count} aligned with the other frames.", count = agreed));
+        }
+        let unmeasured = count("notMeasured");
+        if unmeasured > 0 {
+            parts.push(i18n::tr_format!("{count} could not be measured, so the film preset's levels are used.", count = unmeasured));
+        }
+        let until = self.tick_now() + 6.0;
+        self.ui.toast = Some((parts.join(" "), until, None));
     }
 
     fn run_command(&mut self, id: &str, params: Value) -> Result<Value, CommandError> {

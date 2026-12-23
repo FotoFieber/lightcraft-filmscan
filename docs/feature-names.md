@@ -32,6 +32,8 @@ The Convert Negative panel's button that crops a film scan to its exposed frame 
 
 The Crop to Frame choices are labelled **Film format** (Auto, 35 mm, Half frame, Panoramic, 6×4.5, 6×6, 6×7, 6×8, 6×9) and **Method** (Auto, Film holder, Picture, Camera scan), with the command parameters `format` and `method`. The format labels are the film sizes (35 mm and 120 film, frame dimensions in centimeters) and the methods say what the detector reads: the holder around the film, the picture, or a scan made with a camera. No other company's feature or product name is used. Checked 2026-12-16 against the naming standard's rules and names list; no trademark search was run, since no product name is used.
 
+The button that does the same for several selected photos is labelled **Crop Selection to Frame** (`crop.toFilmFrames`), plain words for what it does. Checked 2026-12-23 against the naming standard's rules; no trademark search was run, since no product name is used.
+
 ## Convert Negative toning controls
 
 The Convert Negative panel's Advanced controls for the film model are labelled **Border**, **Color Separation**, **Highlight Hue**, **Highlight Amount**, **Highlight Reach**, **Shadow Hue**, **Shadow Amount**, **Shadow Reach**, **Mid-tone Hue**, **Mid-tone Amount**, **Highlight Roll-off** and **Shadow Roll-off** (under the small headings Highlight Tint, Shadow Tint and Mid-tone Tint). They are plain descriptive words for what each control does to the film model (the measurement border, the colour separation before the tone curve, the colour of the toning, how far it reaches, the roll-off into white and black). Checked 2026-12-16 against the naming standard's rules; no trademark search was run, since no product name is used.
