@@ -525,6 +525,7 @@
   (`crop.toFilmFrames`). A photo that has a crop already keeps it.
 - Convert Negative acts on the selection: every selected frame that is not yet converted, shown and measured is converted and measured on its own scan, in one undo step, and the app says how many frames could not be measured. A frame already converted, shown and measured is left as it is.
 - Copy Settings, Sync and Create Preset list **Negative Measurement** apart from **Convert Negative**, both ticked by default. Pasting the conversion alone keeps each frame's own measurement and measures a frame that has none.
+- While the Film Base selector is active the whole scan shows, so the film's border can be picked on a cropped photo.
 - **Measure Selection as a Roll** measures the selected frames together and gives every frame that gave pixels that one measurement (`develop.negativeRoll`). Frames cropped with the Camera scan method keep the film base read on their border.
 - The Advanced panel adds Border (how much of each edge the measurement leaves out, measured again when you release the slider), Color Separation, highlight, shadow and mid-tone tints (Hue, Amount and, for highlights and shadows, Reach) and Highlight and Shadow Roll-off. Border is `develop.negative`'s `border`; the others are `negative.*` controls. All are part of the photo's edit, and at their defaults the picture does not change.
 - The catalog format is now version 24 (the new Convert Negative controls). Once this version has opened a library,

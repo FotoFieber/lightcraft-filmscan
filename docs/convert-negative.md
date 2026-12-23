@@ -19,7 +19,8 @@ saved in a preset and undone, and previews and exports convert with the same num
    UltraMax 400, Superia 400, C200, Pro 400H, CineStill 800, Monochrome) and six sliders: Exposure,
    Brightness, Contrast, Temp, Tint and Saturation.
 3. **Advanced** adds:
-   - **Film Base**: click the selector, then click the unexposed border of the film on the photo. The
+   - **Film Base**: click the selector, then click the unexposed border of the film on the photo. The whole scan
+     shows while the selector is active, so a border outside the crop can be picked. The
      picked colour is the film base (black) over the measured one; the measured white point still
      applies. **Clear** goes back to the measurement.
    - **Gray Point**: the same selector for something in the scene that should come out grey.

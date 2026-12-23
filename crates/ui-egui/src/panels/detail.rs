@@ -255,10 +255,12 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     // Hide the mask handles along with their effects. Full-screen preview hides all tools.
     let right = if fullscreen || app.mask_effects_hidden() { RightPanel::None } else { app.ui.right };
     let crop_tool = right == RightPanel::Crop;
-    let frame = Frame::with_lens(photo.width.max(1) as usize, photo.height.max(1) as usize, &d, !crop_tool, photo.embedded_lens.as_deref());
+    // the film base is picked from the rebate, which the crop leaves out: the whole scan shows until the pick
+    let whole_frame = crop_tool || (right == RightPanel::Negative && app.ui.tool == "negBase");
+    let frame = Frame::with_lens(photo.width.max(1) as usize, photo.height.max(1) as usize, &d, !whole_frame, photo.embedded_lens.as_deref());
     let aspect = frame.aspect() as f32;
     let ppp = ui.ctx().pixels_per_point();
-    let area = canvas.shrink(loupe_margin(fullscreen, crop_tool));
+    let area = canvas.shrink(loupe_margin(fullscreen, whole_frame));
     let native = output_px(&frame);
     let texture_side = texture_side(ui.ctx());
     // two views (before, after): side by side or stacked
@@ -266,11 +268,11 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let split_view = matches!(app.ui.before_after, BeforeAfter::Split | BeforeAfter::SplitTopBottom);
     let areas = view_areas(app.ui.before_after, area);
     let main_area = *areas.last().unwrap_or(&area);
-    let visible_texture_aspect = visible_texture_aspect(app, id, &d, crop_tool);
+    let visible_texture_aspect = visible_texture_aspect(app, id, &d, whole_frame);
     // Follow the texture only where it really differs (an unsupported raw's embedded JPEG with
     // another crop): a texture's whole-pixel size is a little off the exact aspect, and the crop
     // tool's overlays need the frame's own geometry.
-    let display_aspect = visible_texture_aspect.filter(|a| !crop_tool && (a / aspect - 1.0).abs() > 0.02).unwrap_or(aspect);
+    let display_aspect = visible_texture_aspect.filter(|a| !whole_frame && (a / aspect - 1.0).abs() > 0.02).unwrap_or(aspect);
     let resp = ui.interact(canvas, egui::Id::unique("loupe"), Sense::click_and_drag());
     announce_photo(app, &resp, &photo);
     let mut target_rect = fit_rect(main_area, display_aspect, app.ui.zoom, native, ppp, app.ui.pan);
@@ -304,7 +306,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let native_long = native[0].max(native[1]);
     let drawn_long = target_rect.width().max(target_rect.height()) * ppp;
     // the whole frame at about canvas size; the zoomed part of it is a window render (below)
-    let window_scope = WindowScope { id, look: d.hash64(), pan: app.ui.pan, crop_tool, pane_size: after_pane.size() * ppp, drawn_long };
+    let window_scope = WindowScope { id, look: d.hash64(), pan: app.ui.pan, crop_tool: whole_frame, pane_size: after_pane.size() * ppp, drawn_long };
     // Diagnostic views that need whole-frame context, or reads too far for one window, still
     // render the whole frame at the size it is drawn. Mask overlays and soft proofing (both act
     // pixel by pixel) are window-safe.
@@ -343,7 +345,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     // hover and before renders are stand-ins: the preview size is plenty and keeps them cheap
     let se = app.ui.settings.stand_in_edge(want, texture_side);
     let (sw, sh) = render_size(se, aspect);
-    let ask = LoupeAsk { id, with_crop: !crop_tool, interacting, fit_px, overlay };
+    let ask = LoupeAsk { id, with_crop: !whole_frame, interacting, fit_px, overlay };
     let settling = request_main_or_settle(app, ui, &ask, [rw, rh], plan.window_edge.is_none(), now);
     // hovering a preset or profile: the photo with that look, shown instead of the loupe render
     // once it is ready (nothing is committed)
@@ -351,14 +353,14 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     // A screenshot can paint a hidden desktop viewport without needing its neighbours.
     let prepare_neighbours = !interacting && !app.defer_previews(ui.ctx());
     if prepare_neighbours {
-        prefetch_neighbours(app, id, main_area, ppp, texture_side, !crop_tool);
+        prefetch_neighbours(app, id, main_area, ppp, texture_side, !whole_frame);
     }
     // until the loupe has this photo: show its cached render / embedded preview / a thumbnail
-    request_stand_in(app, id, want, !crop_tool);
+    request_stand_in(app, id, want, !whole_frame);
     if prepare_neighbours {
         // (what Settings ▸ Performance lets this mode prepare ahead)
         let prepare = prepare_ahead(app);
-        look_ahead(app, id, want.max(8), !crop_tool, prepare);
+        look_ahead(app, id, want.max(8), !whole_frame, prepare);
     }
     let show_before = app.ui.before_after == BeforeAfter::Original || ui.input(|i| i.key_down(egui::Key::Backslash));
     // (the Before render waits for a settled photo like the loupe's own)
@@ -393,7 +395,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
         app.renderer.set_texture_zoom(slot, app.ui.zoom);
     }
     let single = hover_key.is_none() && !split && !show_before && !split_view && !interacting;
-    let camera_full = request_camera_full(app, &photo, single && !windows.is_empty(), native_long.min(texture_side), !crop_tool, overlay);
+    let camera_full = request_camera_full(app, &photo, single && !windows.is_empty(), native_long.min(texture_side), !whole_frame, overlay);
     let p = ui.painter_at(canvas);
     let turn = transformed.then_some((crop_pan, crop_angle));
     let draw = |slot: Slot, r: Rect, clip: Rect| draw_slot(app, &p, id, ppp, &SlotDraw { slot, r, clip, turn });
