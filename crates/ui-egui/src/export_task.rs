@@ -180,6 +180,7 @@ fn start_now(
     };
     let write = app.services.write_shared.clone().ok_or("no background writer")?;
     let copy = app.services.original_copy_shared.clone();
+    let publish_new = app.services.publish_new;
     let total = items.len();
     let limit_from = opts.limit_kb.map(|_| opts.quality);
     let progress = Arc::new(Mutex::new((0, String::new())));
@@ -193,6 +194,7 @@ fn start_now(
     let adding = crate::i18n::tr("Adding to Apple Photos…").to_string();
     let work = move || {
         let mut w = |path: &str, bytes: &[u8]| write(path, bytes);
+        let disk = lightcraft_engine::export::Disk { publish_new, ..lightcraft_engine::export::Disk::native() };
         let mut copier = |from: &str, to: &str, remove: bool| copy.as_ref().ok_or("no Original copier")?(from, to, remove);
         let can_copy = copy.is_some();
         let r = run_batch_with_copy(
@@ -200,7 +202,7 @@ fn start_now(
             &opts,
             &to,
             &mut w,
-            lightcraft_engine::export::Disk::native(),
+            disk,
             false,
             &mut |done, name| {
                 if let Ok(mut g) = p.lock() {

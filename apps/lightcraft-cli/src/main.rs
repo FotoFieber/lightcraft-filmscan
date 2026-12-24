@@ -119,7 +119,7 @@ USAGE:
   lightcraft-cli controls [--json]   list every develop control id with its range
   lightcraft-cli calibrate [--max N] [--out DIR] FOLDERS/FILES…
       Fit a colour profile per camera model from raw files and their embedded camera JPEGs
-      (Sony ARW, Nikon NEF, Fujifilm RAF, Canon CRW): up to N files spread over the folders (default 300; 0 = all), pooled per
+      (Sony ARW, Nikon NEF, Fujifilm RAF, Canon CRW, CR2 and CR3): up to N files spread over the folders (default 300; 0 = all), pooled per
       model, written as <model>.json to DIR (default: the profiles folder LightCraft reads,
       <config>/camera-profiles, or $LIGHTCRAFT_CAMERA_PROFILES). Raws of a profiled model then
       take their colour from the profile and only their tone from their own JPEG.
@@ -254,7 +254,9 @@ const GPU_EXIT_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 /// folders exponentially often before its depth limit cut it off (CWE-400).
 fn raw_files(path: &Path, out: &mut Vec<std::path::PathBuf>) {
     let is_raw = |p: &Path| {
-        p.extension().and_then(|e| e.to_str()).is_some_and(|e| ["arw", "nef", "nrw", "raf", "crw"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+        p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| ["arw", "nef", "nrw", "raf", "crw", "cr2", "cr3"].iter().any(|x| e.eq_ignore_ascii_case(x)))
     };
     if path.is_file() {
         if is_raw(path) {
@@ -545,6 +547,13 @@ fn merge(args: &[String]) -> Result<(), String> {
     let mut s = file_session();
     let paths = expand_paths(&files);
     let r = s.execute("library.import", &json!({"paths": paths})).map_err(|e| e.to_string())?;
+    // A merge of the frames that did import would be a different picture. A batch is left to go
+    // on with the files it could read.
+    if cmd != "merge.hdrBatch"
+        && let Some(failed) = r["failed"].as_array().filter(|failed| !failed.is_empty())
+    {
+        return Err(format!("merge: could not read {} file(s): {}; nothing was merged", failed.len(), json!(failed)));
+    }
     let mut ids: Vec<u64> = r["imported"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
     // keep the command line's order
     ids.sort_by_key(|id| {
@@ -740,8 +749,8 @@ fn run(args: &[String]) -> Result<(), String> {
         let t = std::time::Instant::now();
         let line = match run_step(backend.as_mut(), s) {
             Ok(r) => {
-                // the copies are told, and the run still fails: the library isn't saved
-                if lightcraft_mcp::copies_not_saved(&r) {
+                // the result is told, and the run still fails: the library is not saved
+                if lightcraft_mcp::result_not_saved(&r) {
                     failed += 1;
                 }
                 json!({"command": s.id, "ok": true, "result": r, "ms": (t.elapsed().as_secs_f64() * 1e4).round() / 10.0})
@@ -1009,6 +1018,7 @@ fn snapshot(args: &[String]) -> Result<(), String> {
         eprintln!("lightcraft-cli snapshot: imported {n} files in {:.0} ms", ti.elapsed().as_secs_f64() * 1e3);
     }
     let services = lightcraft_ui_egui::Services {
+        publish_new: lightcraft_engine::export::Disk::native().publish_new,
         write_shared: Some(std::sync::Arc::new(lightcraft_engine::export::write_file)),
         write: Some(Box::new(lightcraft_engine::export::write_file)),
         write_new: Some(Box::new(lightcraft_engine::export::write_file_new)),
@@ -1083,7 +1093,7 @@ fn snapshot(args: &[String]) -> Result<(), String> {
                 }
                 Some(method) => h.request(method, params, timeout),
             };
-            if reply["ok"] != true || lightcraft_mcp::copies_not_saved(&reply["result"]) {
+            if reply["ok"] != true || lightcraft_mcp::result_not_saved(&reply["result"]) {
                 failed += 1;
             }
             if let Some(o) = reply.as_object_mut() {

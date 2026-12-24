@@ -26,7 +26,8 @@
 //! can't make is held and retried, counts as unsaved ([`Session::unsaved`]) and makes a snapshot
 //! due. When that write fails the command returns
 //! [`EngineError::NotSaved`] (`photo.editExternal`, whose copies the caller must learn of, answers with
-//! them and the error as `notSaved` instead): its change stays applied in memory and queued, and every later save
+//! them and the error as `notSaved` instead, as does a command that erased files for good): its
+//! change stays applied in memory and queued, and every later save
 //! retries the queue ([`Session::unsaved`] reports it meanwhile), so nothing is lost once the
 //! disk is writable again. The log is compacted into a snapshot when it
 //! grows (see [`lightcraft_catalog::SnapshotPolicy`]; written by a worker thread on native, see
@@ -733,7 +734,7 @@ fn kept_note(kept: &[String], damaged: Option<&String>) -> Option<String> {
     // (a library whose log was damaged: that log is the other half of what it was)
     let kept: Vec<&str> = kept.iter().chain(damaged).map(String::as_str).collect();
     Some(format!(
-        "This library was upgraded for this version of LightCraft, and earlier versions can't open it now. The library as it was is kept beside it as {}: delete it once the earlier version is no longer wanted (docs/catalog-persistence.md, \"Going back to an older version\").",
+        "Earlier versions of LightCraft cannot open this upgraded library. The previous catalog is kept as {}. You can delete these copies when you no longer need the older version. Before going back, set aside prefs.json with the newer catalog to protect saved filters. See docs/catalog-persistence.md, \"Going back to an older version\".",
         kept.join(" and ")
     ))
 }
