@@ -921,7 +921,9 @@ fn render(args: &[String]) -> Result<(), String> {
         // given before validating, so `bitDepth` is checked against the format written (issue #1952)
         p["format"] = json!(ext);
     }
-    let o = ExportOptions::from_params(&p).map_err(|e| e.to_string())?;
+    let mut o = ExportOptions::from_params(&p).map_err(|e| e.to_string())?;
+    // `-o` names the file to write: one that is there is replaced, never numbered or skipped
+    o.conflict = lightcraft_engine::export::Conflict::Overwrite;
     // Add to Apple Photos: refused before anything is written when it can't be done
     let after = s.after_export(&o)?;
     let items = prepare_batch(&mut s, &[lightcraft_engine::catalog::PhotoId(id)], &o)?;
