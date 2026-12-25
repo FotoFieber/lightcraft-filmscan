@@ -42,6 +42,7 @@ pub mod metadata;
 pub mod missing;
 pub mod negative;
 mod negative_camera;
+pub mod negative_exposure;
 pub mod negative_frames;
 pub(crate) use negative::{SCAN, choice_needs_measuring, converts_alike, measure_read, remeasure_for_choice};
 mod organize;
@@ -186,6 +187,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(library::specs());
         v.extend(develop::specs());
         v.extend(negative::specs());
+        v.extend(negative_exposure::specs());
         v.extend(negative_frames::specs());
         v.extend(color::specs());
         v.extend(curves::specs());
@@ -244,8 +246,11 @@ pub fn find_command(id: &str) -> Option<&'static CommandSpec> {
 /// The call of command `id` names its target photos (`ids` or `id`, not null; for the negative commands, which read
 /// `photos`, that too) instead of using the selection.
 pub(crate) fn names_photos(id: &str, p: &Value) -> bool {
-    let keys: &[&str] =
-        if matches!(id, "develop.negative" | "develop.negativeRoll" | "crop.toFilmFrames") { &["ids", "id", "photos"] } else { &["ids", "id"] };
+    let keys: &[&str] = if matches!(id, "develop.negative" | "develop.negativeRoll" | "develop.negativeExposure" | "crop.toFilmFrames") {
+        &["ids", "id", "photos"]
+    } else {
+        &["ids", "id"]
+    };
     keys.iter().any(|k| p.get(k).is_some_and(|v| !v.is_null()))
 }
 

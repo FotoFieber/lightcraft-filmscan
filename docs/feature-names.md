@@ -34,6 +34,8 @@ The Crop to Frame choices are labelled **Film format** (Auto, 35 mm, Half frame,
 
 The button that does the same for several selected photos is labelled **Crop Selection to Frame** (`crop.toFilmFrames`), plain words for what it does. Checked 2026-12-23 against the naming standard's rules; no trademark search was run, since no product name is used.
 
+The button that sets the Exposure of a roll's frames that come out too bright or too dark is labelled **Even Out Exposure** (`develop.negativeExposure`), plain words for what it does. Checked 2026-12-25 against the naming standard's rules; no trademark search was run, since no product name is used.
+
 ## Convert Negative toning controls
 
 The Convert Negative panel's Advanced controls for the film model are labelled **Border**, **Color Separation**, **Highlight Hue**, **Highlight Amount**, **Highlight Reach**, **Shadow Hue**, **Shadow Amount**, **Shadow Reach**, **Mid-tone Hue**, **Mid-tone Amount**, **Highlight Roll-off** and **Shadow Roll-off** (under the small headings Highlight Tint, Shadow Tint and Mid-tone Tint). They are plain descriptive words for what each control does to the film model (the measurement border, the colour separation before the tone curve, the colour of the toning, how far it reaches, the roll-off into white and black). Checked 2026-12-16 against the naming standard's rules; no trademark search was run, since no product name is used.

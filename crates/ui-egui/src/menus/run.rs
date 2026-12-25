@@ -616,7 +616,7 @@ pub fn run_ui_command(app: &mut LightcraftApp, id: &str, p: &Value) -> Option<Re
     if id == "develop.autoFix" {
         return Some(crate::auto_settings::command(app, p, true));
     }
-    if matches!(id, "develop.negative" | "develop.negativeRoll" | "crop.toFilmFrames")
+    if matches!(id, "develop.negative" | "develop.negativeRoll" | "develop.negativeExposure" | "crop.toFilmFrames")
         && let Some(r) = crate::negative_task::command(app, id, p)
     {
         // the frames are read in the background

@@ -3198,3 +3198,35 @@ fn a_paste_that_cannot_measure_a_flat_scan_reports_it_once() {
     let edit = s.execute("develop.negative", &json!({"preset": "Portra 400"})).unwrap();
     assert!(edit.get("notMeasured").is_none(), "{edit}");
 }
+
+/// Even Out Exposure lowers a frame that comes out far too bright and raises one far too dark, leaves the one in between
+/// and one whose slider was moved, and writes one undo step that touches nothing but the slider.
+#[test]
+fn even_out_exposure_moves_only_the_frames_far_off_and_only_their_slider() {
+    // a flat scene of `tone` (0 black .. 1 white) over the ramp every frame shares, for one set of levels
+    let frame = |tone: f32| {
+        let mut f = roll_frame(0.0);
+        let e = (tone * lightcraft_pipeline::negative::film::RANGE_STOPS).exp2();
+        let px = BASE.map(|b| lightcraft_pipeline::negative::film::film::transmittance(e, b));
+        let w = f.width;
+        f.data.iter_mut().enumerate().filter(|(i, _)| i / w > 20).for_each(|(_, v)| *v = px);
+        f
+    };
+    let (mut s, ids) = roll(vec![frame(0.97), frame(0.05), frame(0.5), frame(0.97)]);
+    assert!(s.execute("develop.negativeExposure", &json!({})).is_err(), "no negative among them");
+    s.execute("develop.negative", &json!({"photos": ids, "balance": "scene"})).unwrap();
+    s.execute("develop.negativeRoll", &json!({})).unwrap();
+    s.execute("develop.set", &json!({"ids": [ids[3]], "control": "negative.exposure", "value": 0.2})).unwrap();
+    let before: Vec<_> = ids.iter().map(|id| negative_of(&s, *id)).collect();
+    let commits = s.commits();
+    let r = s.execute("develop.negativeExposure", &json!({})).unwrap();
+    assert_eq!((r["fine"].clone(), r["kept"].clone()), (json!([ids[2]]), json!([ids[3]])), "{r}");
+    assert_eq!(s.commits(), commits + 1);
+    let after: Vec<_> = ids.iter().map(|id| negative_of(&s, *id)).collect();
+    assert!(after[0].exposure < 0.0 && after[1].exposure > 0.0, "{r}");
+    for (b, a) in before.iter().zip(&after) {
+        assert_eq!(lightcraft_develop::Negative { exposure: b.exposure, ..a.clone() }, *b, "nothing but the slider");
+    }
+    s.execute("develop.negativeExposure", &json!({})).unwrap();
+    assert_eq!(ids.iter().map(|id| negative_of(&s, *id)).collect::<Vec<_>>(), after, "a second run changes nothing");
+}

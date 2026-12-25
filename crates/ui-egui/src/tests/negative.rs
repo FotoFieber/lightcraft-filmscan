@@ -906,3 +906,26 @@ fn the_crop_selection_button_crops_every_frame_in_the_background() {
     h.settle(SETTLE);
     assert!(!h.app.widgets.iter().any(|(w, _)| w == "button:negative-crop-frames"));
 }
+
+/// Even Out Exposure shows with several photos selected, reads in the background, writes one undo step and says what it did.
+#[test]
+fn the_even_out_exposure_button_runs_in_the_background_and_reports() {
+    use lightcraft_engine::media::SourceLevel;
+    let mut h = demo();
+    let ids = select(&mut h, 2);
+    for id in &ids {
+        h.app.session.media.insert(lightcraft_catalog::PhotoId(*id), SourceLevel::Preview, std::sync::Arc::new(film_scan()));
+    }
+    h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
+    finish_job(&mut h.app, crate::negative_task::CONVERT_LABEL);
+    h.app.run("develop.set", json!({"ids": [ids[0]], "control": "negative.exposure", "value": 0.3})).unwrap();
+    h.settle(SETTLE);
+    click_unsettled(&mut h, "button:negative-even-exposure");
+    assert_eq!(job_rows(&h.app), [("evenOutExposure", crate::negative_task::EXPOSURE_LABEL.to_string(), true)]);
+    assert!(h.app.run("develop.negativeRoll", json!({})).is_err(), "one job at a time");
+    finish_job(&mut h.app, crate::negative_task::EXPOSURE_LABEL);
+    assert!(toast_text(&h).contains("1 had an exposure set already"), "{}", toast_text(&h));
+    select(&mut h, 1);
+    h.settle(SETTLE);
+    assert!(!h.app.widgets.iter().any(|(w, _)| w == "button:negative-even-exposure"));
+}

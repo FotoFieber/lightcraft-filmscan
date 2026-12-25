@@ -497,6 +497,12 @@ impl LightcraftApp {
         {
             self.toast_frames(v);
         }
+        if id == "develop.negativeExposure"
+            && let Some(v) = r.as_ref().ok()
+            && v.get("pending").is_none()
+        {
+            self.toast_exposure(v);
+        }
         if id == "develop.negativeRoll"
             && let Some(v) = r.as_ref().ok()
         {
@@ -535,6 +541,24 @@ impl LightcraftApp {
         let unmeasured = count("notMeasured");
         if unmeasured > 0 {
             parts.push(i18n::tr_format!("{count} could not be measured, so the film preset's levels are used.", count = unmeasured));
+        }
+        let until = self.tick_now() + 6.0;
+        self.ui.toast = Some((parts.join(" "), until, None));
+    }
+
+    /// What Even Out Exposure did, with the photos it left as they were.
+    fn toast_exposure(&mut self, v: &Value) {
+        let count = |key: &str| v.get(key).and_then(Value::as_array).map_or(0, Vec::len);
+        let (changed, fine, kept, failed) = (count("changed"), count("fine"), count("kept"), count("failed"));
+        let mut parts = vec![i18n::tr_format!("Adjusted the exposure of {count} photo{}.", i18n::plural_s(changed), count = changed)];
+        if fine > 0 {
+            parts.push(i18n::tr_format!("{count} needed no change.", count = fine));
+        }
+        if kept > 0 {
+            parts.push(i18n::tr_format!("{count} had an exposure set already and kept it.", count = kept));
+        }
+        if failed > 0 {
+            parts.push(i18n::tr_format!("{count} could not be read.", count = failed));
         }
         let until = self.tick_now() + 6.0;
         self.ui.toast = Some((parts.join(" "), until, None));

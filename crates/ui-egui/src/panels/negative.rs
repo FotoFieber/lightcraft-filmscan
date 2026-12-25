@@ -441,6 +441,13 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId) {
                 app.toast_error(ui.ctx(), e);
             }
         }
+        // (after the roll: the frames it leaves much too bright or dark, by their Exposure slider)
+        if app.session.selected().len() > 1 && text_button(ui, "negative-even-exposure", "Even Out Exposure", false).clicked() {
+            app.end_drag();
+            if let Err(e) = app.run("develop.negativeExposure", json!({})) {
+                app.toast_error(ui.ctx(), e);
+            }
+        }
         ui.add_space(gap.stack);
         ui.label(
             egui::RichText::new(crate::i18n::tr_format!(
