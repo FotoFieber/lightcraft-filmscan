@@ -107,6 +107,7 @@ impl LightcraftApp {
             notice_input: Default::default(),
             smart_rules_refocus: Default::default(),
             quit_confirmed: false,
+            quit_warned_of_opens: false,
             egui_ctx: None,
             dock_revealed: None,
             dock_room: None,
@@ -150,6 +151,7 @@ impl LightcraftApp {
             prep_ticks: 0,
             shadow: None,
             drawing_offscreen: false,
+            shot_lacks_pixels: false,
             fullscreen_cursor: Default::default(),
             drop_cancel_requested: false,
             synthetic: vec![],
@@ -170,6 +172,8 @@ impl LightcraftApp {
             chinese_font: None,
             #[cfg(not(target_arch = "wasm32"))]
             os_font_candidates: std::sync::Arc::new(craft::ui::fonts::SystemCandidates),
+            #[cfg(target_arch = "wasm32")]
+            font_fetcher: None,
             fonts_ready: false,
             last_time: 0.0,
             canvas_rect: None,
@@ -210,9 +214,10 @@ impl LightcraftApp {
             scan: None,
             scans_stopping: Default::default(),
             waiting_import: Default::default(),
+            host_import: Default::default(),
             review_listed: None,
             sync: None,
-            sync_owns_changes: false,
+            sync_changes: None,
             sync_run: None,
             lightroom: None,
             lightroom_last: None,
@@ -260,6 +265,13 @@ impl LightcraftApp {
         if !bytes.is_empty() {
             self.chinese_font = Some(std::sync::Arc::new(egui::FontData::from_owned(bytes)));
         }
+        self
+    }
+
+    /// Supply the browser fetcher used on WASM to load served craft-fonts faces (`fonts/ui/`) on demand.
+    #[cfg(target_arch = "wasm32")]
+    pub fn with_font_fetcher(mut self, fetcher: std::sync::Arc<dyn craft::ui::fonts::FontFetcher>) -> Self {
+        self.font_fetcher = Some(fetcher);
         self
     }
 
@@ -1355,6 +1367,7 @@ impl LightcraftApp {
     /// hidden, from `Context::run_logic`. It may read the refreshed viewport fields only: never
     /// `i.time`, events, keys or dropped files.
     pub fn logic(&mut self, ctx: &egui::Context) {
+        crate::shortcuts::note_os(ctx);
         self.drain_ui_completions(ctx);
         self.ui.note_grid();
         self.sync_prep_settings();
