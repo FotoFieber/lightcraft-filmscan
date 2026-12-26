@@ -33,7 +33,7 @@ pub struct ExposureRun {
     plan: ExposurePlan,
     found: Vec<(PhotoId, f64)>,
     failed: Vec<(PhotoId, String)>,
-    learned: Vec<(PhotoId, lightcraft_pipeline::SourceInfo)>,
+    learned: Vec<crate::media::LearnedFacts>,
 }
 
 impl ExposurePlan {

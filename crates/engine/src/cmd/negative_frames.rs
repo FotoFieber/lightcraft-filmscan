@@ -35,7 +35,7 @@ pub struct FramesRun {
     found: Vec<(PhotoId, FrameFound)>,
     failed: Vec<(PhotoId, String)>,
     agreed: Vec<PhotoId>,
-    learned: Vec<(PhotoId, lightcraft_pipeline::SourceInfo)>,
+    learned: Vec<crate::media::LearnedFacts>,
 }
 
 impl FramesPlan {

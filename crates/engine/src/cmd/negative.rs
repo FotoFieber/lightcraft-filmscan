@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::negative_camera::{RollBases, scan_exposure};
 use super::{CommandSpec, bad, cmd, f64_req, has_active, has_selection, negative_camera, str_param};
-use crate::media::{FailedScan, FlatScan, NegativeFrame, SourceLevel};
+use crate::media::{FailedScan, FlatScan, LearnedFacts, NegativeFrame, SourceLevel};
 use crate::{PhotoId, Result, Session};
 
 /// The photo's conversion as the panel and the control channel see it.
@@ -643,7 +643,7 @@ pub(super) fn read_batches<T: Send>(
     progress: &(dyn Fn(u64, u64) + Sync),
     each: impl Fn(usize, &std::sync::Arc<lightcraft_raster::Rgb32f>) -> T + Sync,
     mut sink: impl FnMut(usize, std::result::Result<T, String>),
-) -> Option<Vec<(crate::PhotoId, lightcraft_pipeline::SourceInfo)>> {
+) -> Option<Vec<LearnedFacts>> {
     use rayon::prelude::*;
     use std::sync::atomic::Ordering;
     let stopped = || cancel.load(Ordering::Relaxed);
@@ -655,7 +655,7 @@ pub(super) fn read_batches<T: Send>(
             return None;
         }
         let first = n * read_batch();
-        let loaded: Vec<std::result::Result<(T, Option<lightcraft_pipeline::SourceInfo>), String>> = chunk
+        let loaded: Vec<std::result::Result<(T, Option<LearnedFacts>), String>> = chunk
             .par_iter()
             .enumerate()
             .map(|(i, read)| {
@@ -664,17 +664,17 @@ pub(super) fn read_batches<T: Send>(
                 }
                 let source = read.load()?;
                 let made = each(first + i, &source.image);
-                Ok((made, source.info.clone().filter(|_| read.learns)))
+                Ok((made, read.learned(&source)))
             })
             .collect();
         if stopped() {
             return None;
         }
-        for (i, (read, got)) in chunk.iter().zip(loaded).enumerate() {
+        for (i, got) in loaded.into_iter().enumerate() {
             sink(
                 first + i,
-                got.map(|(made, info)| {
-                    learned.extend(info.map(|info| (read.id, info)));
+                got.map(|(made, facts)| {
+                    learned.extend(facts);
                     made
                 }),
             );
@@ -712,7 +712,7 @@ pub struct ConvertRun {
     plan: ConvertPlan,
     /// One result per read. An unchanged flat scan has no new result.
     found: Vec<Option<Found>>,
-    learned: Vec<(crate::PhotoId, lightcraft_pipeline::SourceInfo)>,
+    learned: Vec<LearnedFacts>,
 }
 
 impl ConvertPlan {
@@ -900,7 +900,7 @@ pub struct RollRun {
     used: Vec<crate::PhotoId>,
     skipped: Vec<(crate::PhotoId, String)>,
     measured: Result<lightcraft_develop::NegativeMeasurement>,
-    learned: Vec<(crate::PhotoId, lightcraft_pipeline::SourceInfo)>,
+    learned: Vec<LearnedFacts>,
 }
 
 impl RollPlan {

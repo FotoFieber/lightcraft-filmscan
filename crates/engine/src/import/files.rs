@@ -698,6 +698,7 @@ mod prepared_tests {
             copy: None,
             generated_dng: false,
             raw_left: None,
+            not_converted: None,
             sidecar: None,
             placed: None,
             backup: None,

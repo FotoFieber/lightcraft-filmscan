@@ -402,17 +402,35 @@ pub fn poll_photos(app: &mut LightcraftApp, ctx: &egui::Context) {
 #[cfg(target_arch = "wasm32")]
 pub fn poll_photos(_: &mut LightcraftApp, _: &egui::Context) {}
 
+pub(crate) fn transparency_note(files: &[Value]) -> Option<&'static str> {
+    files.iter().any(|f| f["transparencyWarning"].is_string()).then(|| {
+        crate::i18n::tr("Exports from Smart Previews may have lost transparency. Reconnect the originals and export again to preserve transparency.")
+    })
+}
+
+/// The part of [`export_summary`] on what was left out: files skipped because the name was taken, and photos not
+/// exported with a warning. A conflict leaves `skipped` as the taken path; a print or contact sheet reports its
+/// skipped photos as an array of {file, warning}.
+fn left_out_note(files: &[Value]) -> String {
+    let skipped = files.iter().filter(|f| f.get("skipped").is_some_and(|v| !v.is_array())).count();
+    let warned = files.iter().filter(|f| f.get("warning").is_some()).count()
+        + files.iter().filter_map(|f| f.get("skipped").and_then(Value::as_array)).map(Vec::len).sum::<usize>();
+    let mut note = String::new();
+    if skipped > 0 {
+        note += &crate::i18n::tr_format!(" · {skipped} skipped (file exists)", skipped = skipped);
+    }
+    if warned > 0 {
+        note += &format!(" · {warned} {}", crate::i18n::tr("not exported"));
+    }
+    note
+}
+
 /// What a finished export says: how many files were written, skipped or failed, the quality a size
-/// limit (set with quality `limit_from`) settled on, and the Apple Photos note.
+/// limit (set with quality `limit_from`) settled on, and any Smart Preview or Apple Photos note.
 pub(crate) fn export_summary(files: &[Value], photos: Option<&Value>, total: usize, cancelled: bool, limit_from: Option<u8>) -> String {
     let sheet = files.first().filter(|f| f["contactSheet"] == true);
     let ok = files.iter().filter(|f| f.get("path").is_some()).count();
     let failed: Vec<&Value> = files.iter().filter(|f| f.get("error").is_some()).collect();
-    // (a conflict leaves `skipped` as the taken path; a print or contact sheet reports its
-    // skipped photos as an array of {file, warning})
-    let skipped = files.iter().filter(|f| f.get("skipped").is_some_and(|v| !v.is_array())).count();
-    let warned = files.iter().filter(|f| f.get("warning").is_some()).count()
-        + files.iter().filter_map(|f| f.get("skipped").and_then(Value::as_array)).map(Vec::len).sum::<usize>();
     let mut m = crate::i18n::tr_format!("Exported {ok} of {total} photo{}", if total == 1 { "" } else { "s" }, ok = ok, total = total);
     if let Some(sheet) = sheet {
         m = format!("Exported contact sheet: {} photos, {} pages", sheet["photos"], sheet["pages"]);
@@ -420,18 +438,17 @@ pub(crate) fn export_summary(files: &[Value], photos: Option<&Value>, total: usi
     if let Some(pdf) = files.first().filter(|f| f["print"] == true) {
         m = format!("Printed to PDF: {} photos, {} pages", pdf["photos"], pdf["pages"]);
     }
-    if skipped > 0 {
-        m += &crate::i18n::tr_format!(" · {skipped} skipped (file exists)", skipped = skipped);
-    }
-    if warned > 0 {
-        m += &format!(" · {warned} {}", crate::i18n::tr("not exported"));
-    }
+    m += &left_out_note(files);
     if let Some(first) = failed.first() {
         m += &crate::i18n::tr_format!(" · {} failed: {}", failed.len(), first["error"].as_str().unwrap_or("error"));
     }
     if let Some(note) = limit_from.and_then(|q| limit_quality_note(files, q)) {
         m += " · ";
         m += &note;
+    }
+    if let Some(note) = transparency_note(files) {
+        m += " · ";
+        m += note;
     }
     if cancelled {
         m += " · cancelled";
@@ -462,7 +479,7 @@ pub fn poll(app: &mut LightcraftApp, ctx: &egui::Context) {
             // Photos refused (permission, not installed…), or the files not where the subfolder suggests: leave
             // it on screen longer
             let photos_failed = matches!(&r, Ok((_, Some(p), _)) if p.get("error").is_some());
-            let warned = r.is_ok() && warning.is_some();
+            let warned = matches!(&r, Ok((files, _, _)) if warning.is_some() || transparency_note(files).is_some());
             let msg = match r {
                 Ok((files, photos, _)) => {
                     let mut m = export_summary(&files, photos.as_ref(), total, cancelled, limit_from);
