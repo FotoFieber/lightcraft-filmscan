@@ -848,6 +848,41 @@ fn file_session() -> Session {
     Session::new().with_fs().with_default_denoise_models().with_system_clock().with_default_lens_database()
 }
 
+/// A private folder in the system's temporary folder, removed with what it holds when dropped.
+struct ScratchDir(std::path::PathBuf);
+
+impl ScratchDir {
+    fn new() -> Result<Self, String> {
+        let temp = std::env::temp_dir();
+        #[cfg(unix)]
+        let builder = {
+            let mut builder = std::fs::DirBuilder::new();
+            std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+            builder
+        };
+        #[cfg(not(unix))]
+        let builder = std::fs::DirBuilder::new();
+        // a name that is taken is never used: the folder is a new one, so it holds only what this run writes
+        for n in 0..1000 {
+            let dir = temp.join(format!("lightcraft-render-{}-{n}", std::process::id()));
+            match builder.create(&dir) {
+                Ok(()) => return Ok(Self(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(format!("can't make a temporary folder in {}: {e}", temp.display())),
+            }
+        }
+        Err(format!("can't make a temporary folder in {}: every name is taken", temp.display()))
+    }
+}
+
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        if let Err(e) = std::fs::remove_dir_all(&self.0) {
+            eprintln!("lightcraft-cli: can't remove the temporary folder {}: {e}", self.0.display());
+        }
+    }
+}
+
 /// The export options that say where files go and what they are called: `render` has its `-o` for that.
 const NAMING_PARAMS: &[&str] = &["naming", "startNumber", "destinationMode", "subfolder", "conflict"];
 
@@ -940,6 +975,11 @@ fn render(args: &[String]) -> Result<(), String> {
     o.conflict = lightcraft_engine::export::Conflict::Overwrite;
     // Add to Apple Photos: refused before anything is written when it can't be done
     let after = s.after_export(&o)?;
+    // AI Denoise writes the cleaned picture to a file first; without a library that file is this run's own
+    let denoises = s.catalog.photo(lightcraft_engine::catalog::PhotoId(id)).is_some_and(|p| p.develop.denoise_amount() > 0.0)
+        && o.format != ExportFormat::Original;
+    let scratch = denoises.then(ScratchDir::new).transpose()?;
+    s.set_denoise_scratch_dir(scratch.as_ref().map(|d| d.0.clone()));
     let items = prepare_batch(&mut s, &[lightcraft_engine::catalog::PhotoId(id)], &o)?;
     let files = run_batch_with_copy(
         items,
@@ -956,6 +996,10 @@ fn render(args: &[String]) -> Result<(), String> {
         Some(reason) => format!("render: {reason}"),
         None => format!("render: no output was written ({e})"),
     })?;
+    // a photo the denoiser can't take is developed without it and leaves the folder empty
+    if scratch.as_ref().is_some_and(|d| std::fs::read_dir(&d.0).is_ok_and(|mut files| files.next().is_none())) {
+        eprintln!("lightcraft-cli: {input}: AI Denoise was not applied: it only works on Bayer raw files");
+    }
     if let Some(sidecars) = e["sidecars"].as_array() {
         for sc in sidecars.iter().filter_map(Value::as_str) {
             eprintln!("lightcraft-cli: wrote {sc}");
