@@ -218,6 +218,9 @@ pub struct ImportCandidate {
     pub duration: Option<f64>,
 }
 
+/// Lets equal `Arc`s of the review's file list compare by pointer. `duration` can't derive it; it is a finite length.
+impl Eq for ImportCandidate {}
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Duplicate {
     pub path: String,
