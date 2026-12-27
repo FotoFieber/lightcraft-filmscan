@@ -976,11 +976,13 @@ fn render(args: &[String]) -> Result<(), String> {
     // Add to Apple Photos: refused before anything is written when it can't be done
     let after = s.after_export(&o)?;
     // AI Denoise writes the cleaned picture to a file first; without a library that file is this run's own
-    let denoises =
-        s.catalog.photo(lightcraft_engine::catalog::PhotoId(id)).is_some_and(|p| p.develop.denoise_amount() > 0.0) && o.format.is_rendered();
-    let scratch = denoises.then(ScratchDir::new).transpose()?;
+    let id = lightcraft_engine::catalog::PhotoId(id);
+    let denoises = s.catalog.photo(id).is_some_and(|p| p.develop.denoise_amount() > 0.0) && o.format.is_rendered();
+    // a photo that isn't a raw is never denoised, so it needs no folder
+    let can_denoise = s.denoise_photo_state(id) != lightcraft_engine::denoise::PhotoState::NotApplicable;
+    let scratch = (denoises && can_denoise).then(ScratchDir::new).transpose()?;
     s.set_denoise_scratch_dir(scratch.as_ref().map(|d| d.0.clone()));
-    let items = prepare_batch(&mut s, &[lightcraft_engine::catalog::PhotoId(id)], &o)?;
+    let items = prepare_batch(&mut s, &[id], &o)?;
     let files = run_batch_with_copy(
         items,
         &o,
@@ -996,8 +998,8 @@ fn render(args: &[String]) -> Result<(), String> {
         Some(reason) => format!("render: {reason}"),
         None => format!("render: no output was written ({e})"),
     })?;
-    // a photo the denoiser can't take is developed without it and leaves the folder empty
-    if scratch.as_ref().is_some_and(|d| std::fs::read_dir(&d.0).is_ok_and(|mut files| files.next().is_none())) {
+    // a photo the denoiser can't take is developed without it: it got no folder, or left it empty
+    if denoises && scratch.as_ref().is_none_or(|d| std::fs::read_dir(&d.0).is_ok_and(|mut files| files.next().is_none())) {
         eprintln!("lightcraft-cli: {input}: AI Denoise was not applied: it only works on Bayer raw files");
     }
     if let Some(sidecars) = e["sidecars"].as_array() {
