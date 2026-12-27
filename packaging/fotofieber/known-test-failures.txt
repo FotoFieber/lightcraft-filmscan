@@ -19,3 +19,4 @@ camera_preview::tests::corpus_a7cr_codings_get_a_camera_look no upstream issue f
 camera_preview::tests::corpus_rw2_with_an_in_camera_crop_gets_a_camera_look no upstream issue found 2026-12-14 (fails on clean origin/main aa58e078)
 tests::face_models::detect_replaces_only_earlier_detections_and_is_one_undo_step no upstream issue found 2026-12-25 (shares the temp folder "yunet" with the next one; passes with --test-threads=1)
 tests::face_models::installing_the_detector_does_not_choose_it_as_the_recogniser_or_switch_recognition_on no upstream issue found 2026-12-25 (shares the temp folder "yunet" with the one before; passes with --test-threads=1)
+tests::before_after::a_long_error_stays_on_the_after_side_of_a_wipe no upstream issue found 2026-12-27 (flaky on clean origin/main 1abf8c581 too: hung in 14 of 90 runs)
