@@ -392,7 +392,8 @@ pub fn fs_hooks() -> (FileLoader, FileProbe) {
 pub(super) fn probe_file(path: &str) -> Result<ProbeInfo, String> {
     // one open, then everything from the open file: its size and modification time are not
     // round trips of their own (on a network share each of them is one)
-    let mut file = crate::read_file::open_for_read(path).map_err(|e| format!("{path}: {e}"))?;
+    // (refused here unless a regular file: the container check below reads before `read_open` looks)
+    let mut file = crate::read_file::open_regular(path).map_err(|e| format!("{path}: {e}"))?;
     let meta = file.metadata();
     // A video container is read box by box, never whole: a clip cut off before its moov (or
     // with a moov over the cap) is an error, not a multi-gigabyte read. A file merely named
