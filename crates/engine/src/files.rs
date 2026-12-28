@@ -39,6 +39,7 @@ fn check_original_buffer_capacity(size: u64, ram: Option<usize>) -> Result<(), S
 }
 
 mod colour;
+mod frame;
 mod fs;
 mod load;
 mod preview;
@@ -46,15 +47,18 @@ mod probe;
 
 pub use colour::bin_factor;
 pub(crate) use colour::clipped_white;
+pub use frame::fs_frame_probe;
 #[cfg(test)]
 use fs::quick_image_srgb;
 pub(crate) use fs::read_video_metadata_file;
 #[cfg(test)]
 pub(crate) use fs::read_video_metadata_from;
 pub(crate) use fs::read_video_metadata_from_with_fragments;
+#[cfg(test)]
+use fs::{PARTIAL_MIN, probe_file, probe_partial};
 pub use fs::{
-    fs_hooks, fs_look_loader, fs_pair_loader, fs_reduced_loader, is_video_metadata_box, is_video_trailer, looks_like_video_container,
-    video_box_header_len, video_box_info,
+    fs_header_probe, fs_hooks, fs_look_loader, fs_pair_loader, fs_reduced_loader, is_video_metadata_box, is_video_trailer,
+    looks_like_video_container, video_box_header_len, video_box_info,
 };
 pub(crate) use load::{DngWhite, WbScaleOf, dng_tone_curve};
 pub use load::{load_bytes, load_bytes_decoded, load_bytes_with, load_vec, load_vec_for_look, load_vec_pair, load_vec_reduced};
