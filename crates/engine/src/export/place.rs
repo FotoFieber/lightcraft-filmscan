@@ -280,6 +280,10 @@ pub(super) struct Placer<'a> {
     /// form may be.
     taken_folded: std::collections::HashMap<String, Vec<String>>,
     pub(super) out: Vec<serde_json::Value>,
+    /// How many photos were placed so far (their results arrive in the order of the batch's items).
+    placed: usize,
+    /// The positions in the batch of the items whose looks were written.
+    pub(super) published: Vec<usize>,
     write: &'a mut dyn FnMut(&str, &[u8]) -> Result<(), String>,
     disk: Disk<'a>,
     stop_on_error: bool,
@@ -416,7 +420,7 @@ impl<'a> Placer<'a> {
         stop_on_error: bool,
     ) -> Placer<'a> {
         let (taken, taken_folded) = Default::default();
-        Placer { o, to, taken, taken_folded, out: Vec::new(), write, disk, stop_on_error, copy: None, check: None }
+        Placer { o, to, taken, taken_folded, out: Vec::new(), placed: 0, published: Vec::new(), write, disk, stop_on_error, copy: None, check: None }
     }
 
     /// The folder photo `name` (its original in `source_dir`) is written to: the batch's folder or
@@ -455,6 +459,9 @@ impl<'a> Placer<'a> {
         use serde_json::json;
         // a photo the batch leaves out (a video in a rendered format) still reports on its entry
         let mut original = None;
+        // counted before a skipped video returns: `published` holds positions in the batch
+        let position = self.placed;
+        self.placed += 1;
         let e = match e {
             Ok(Ran::Exported(e)) => Ok(e),
             Ok(Ran::Original { exported, source, remove_location }) => {
@@ -549,7 +556,8 @@ impl<'a> Placer<'a> {
                         let sidecars = files[1..].iter().zip(&e.sidecars).try_for_each(|(p, (_, bytes))| (self.write)(p, bytes));
                         if let Err(err) = sidecars {
                             // The image is there: its names stay this photo's, so a later photo of the batch
-                            // doesn't replace it.
+                            // doesn't replace it. It is not published: sidecars come only with an original
+                            // file, copied as it is, so the sidecar that failed held the look. No boundary.
                             for f in &files {
                                 self.taken_folded.entry(fold_key(f)).or_default().push(f.clone());
                             }
@@ -589,6 +597,7 @@ impl<'a> Placer<'a> {
                     entry["transparencyWarning"] = json!(warning);
                 }
                 self.out.push(entry);
+                self.published.push(position);
             }
             Err(err) if self.stop_on_error => return Err(err),
             Err(err) => self.out.push(json!({"photo": photo.0, "file": file, "error": err})),

@@ -633,6 +633,9 @@ fn execute(app: &mut LightcraftApp, ctx: &egui::Context, req: &ControlRequest) -
         Ok(command) => command,
         Err(why) => return err(why),
     };
+    if let Err(why) = app.check_interaction(id, &params) {
+        return wrap(Err(why.into()));
+    }
     // these add files as they are asked, where the window's imports are refused where they start: an import and a
     // synchronize at once could add the same file
     if matches!(id, "library.import" | "library.autoImportScan")
@@ -661,8 +664,9 @@ fn execute(app: &mut LightcraftApp, ctx: &egui::Context, req: &ControlRequest) -
     // a Redo of Convert to DNG that must read the DNG again first is answered when the redo is done or refused,
     // not with `pending` before the catalog has changed (the task that checks the DNG takes the reply). So is an Undo
     // or Redo of Move Files to Trash, once its files have moved. Export with Previous to a saved folder is answered
-    // when the folder has been checked, with what the export then gave or the error
-    let later = matches!(id, "edit.undo" | "edit.redo" | "app.exportPrevious");
+    // when the folder has been checked, with what the export then gave or the error, and Open Original in Other Editor
+    // once its files have been checked and the editor was started
+    let later = matches!(id, "edit.undo" | "edit.redo" | "app.exportPrevious" | "photo.openOriginalInExternal");
     if later {
         app.tasks.reply_later = Some(req.reply.clone());
     }
@@ -891,6 +895,7 @@ pub fn handle(app: &mut LightcraftApp, ctx: &egui::Context, req: &ControlRequest
                     u.renaming_component = app.ui.renaming_component.take();
                     u.dragging_control = app.ui.dragging_control.take();
                     u.dragging_interaction = app.ui.dragging_interaction.take();
+                    u.mask_curve_drag = app.ui.mask_curve_drag.take();
                     u.keep_picked_aspect(&app.ui);
                     u.scope_region = app.ui.scope_region;
                     // the Map view's state that isn't saved (a copied position, Show Map approvals)
@@ -1019,8 +1024,8 @@ fn export_here(
     ids: &[lightcraft_catalog::PhotoId],
     opts: &lightcraft_engine::export::ExportOptions,
     to: &lightcraft_engine::export::Destination,
-) -> Result<Vec<Value>, String> {
-    use lightcraft_engine::export::{Disk, all_failed, prepare_batch, run_batch_with_copy_and_check};
+) -> Result<(Vec<Value>, Option<String>), String> {
+    use lightcraft_engine::export::{Disk, PublishedBatch, all_failed, prepare_batch, run_batch_with_history_and_copy};
     let items = prepare_batch(&mut app.session, ids, opts)?;
     let check = app.services.original_check.as_deref();
     let write = app.services.write.as_mut().ok_or("no writer")?;
@@ -1029,7 +1034,7 @@ fn export_here(
     let can_copy = copy.is_some();
     let mut copier = |from: &str, to: &str, remove: bool| copy.as_mut().ok_or("no Original copier")?(from, to, remove);
     let single = items.len() == 1;
-    let files = run_batch_with_copy_and_check(
+    let PublishedBatch { files, history } = run_batch_with_history_and_copy(
         items,
         opts,
         to,
@@ -1039,8 +1044,13 @@ fn export_here(
         &mut |_, _| true,
         if can_copy { Some(&mut copier) } else { None },
         check,
-    )?;
-    all_failed(&files).map_or(Ok(files), Err)
+    );
+    let not_saved = app.session.record_history_exports(history).err().map(|e| e.to_string());
+    if let Some(error) = &not_saved {
+        log::warn!("export: the History boundaries of the written files were not saved: {error}");
+    }
+    let files = files?;
+    all_failed(&files).map_or(Ok((files, not_saved)), Err)
 }
 
 /// Export the selected photos (UI command `app.export`). Params: see
@@ -1098,6 +1108,7 @@ pub fn export_active(app: &mut LightcraftApp, p: &Value) -> Result<Value, String
     // it ends (the Export dialog, Export with Previous, Export with Preset)
     let warning = lightcraft_engine::export::subfolder_album_warning_for(&app.session, &opts, &to, &ids);
     let mut out = if background {
+        crate::export_task::check_room(app)?;
         let items = lightcraft_engine::export::prepare_batch(&mut app.session, &ids, &opts)?;
         crate::export_task::start(app, items, opts, to, after, warning.clone())?
     } else {
@@ -1105,8 +1116,11 @@ pub fn export_active(app: &mut LightcraftApp, p: &Value) -> Result<Value, String
             Some(after) => after,
             None => app.session.after_export(&opts)?,
         };
-        let files = export_here(app, &ids, &opts, &to)?;
+        let (files, not_saved) = export_here(app, &ids, &opts, &to)?;
         let mut out = json!({"files": files});
+        if let Some(error) = not_saved {
+            out["notSaved"] = json!(error);
+        }
         // Photos may take minutes (and waits for the permission prompt): in the desktop app on a
         // worker, never on this (UI) thread; the app announces the outcome and
         // `export.photosImports` reports it. A window-less run (snapshot scripts) waits.
@@ -1338,6 +1352,8 @@ pub(crate) fn gesture_events_at(
                 other => return Err(format!("ui.key: action {other:?} (press, down or up)")),
             };
             for pressed in [down.then_some(true), up.then_some(false)].into_iter().flatten() {
+                // egui overwrites `repeat` from its keys_down set: a first down is not a repeat,
+                // later downs while the key is held are (see egui InputState::begin_pass).
                 app.synthetic.push(egui::Event::Key { key: k, physical_key: None, pressed, repeat: false, modifiers: m });
             }
             ctx.request_repaint();

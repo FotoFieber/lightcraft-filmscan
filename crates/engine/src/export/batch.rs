@@ -67,11 +67,51 @@ pub fn run_batch_with_copy_and_check<'a>(
     copy: Option<&'a mut OriginalCopier<'a>>,
     check: Option<&'a OriginalCheck<'a>>,
 ) -> Result<Vec<serde_json::Value>, String> {
+    run_batch_with_history_and_copy(items, o, to, write, disk, stop_on_error, progress, copy, check).files
+}
+
+pub struct PublishedBatch {
+    pub files: Result<Vec<serde_json::Value>, String>,
+    /// Looks that were actually published, even when a later file failed or the batch was cancelled.
+    pub history: Vec<super::HistoryExport>,
+}
+
+/// Run a catalog export and return the successful publications for the owning session to record.
+pub fn run_batch_with_history(
+    items: Vec<PreparedExport>,
+    o: &ExportOptions,
+    to: &Destination,
+    write: &mut dyn FnMut(&str, &[u8]) -> Result<(), String>,
+    disk: Disk<'_>,
+    stop_on_error: bool,
+    progress: &mut dyn FnMut(usize, &str) -> bool,
+) -> PublishedBatch {
+    run_batch_with_history_and_copy(items, o, to, write, disk, stop_on_error, progress, None, None)
+}
+
+/// [`run_batch_with_history`] with the host's copier for Original videos and its preflight check
+/// (see [`run_batch_with_copy_and_check`]).
+#[allow(clippy::too_many_arguments)]
+pub fn run_batch_with_history_and_copy<'a>(
+    items: Vec<PreparedExport>,
+    o: &'a ExportOptions,
+    to: &'a Destination,
+    write: &'a mut dyn FnMut(&str, &[u8]) -> Result<(), String>,
+    disk: Disk<'a>,
+    stop_on_error: bool,
+    progress: &mut dyn FnMut(usize, &str) -> bool,
+    copy: Option<&'a mut OriginalCopier<'a>>,
+    check: Option<&'a OriginalCheck<'a>>,
+) -> PublishedBatch {
+    // by position, not photo: a batch may name a photo twice, each time as another look
+    let mut looks: Vec<_> = items.iter().map(|item| item.history.clone()).collect();
     let lanes = export_parallelism(items.len());
     let mut placer = Placer::new(o, to, write, disk, stop_on_error);
     placer.copy = copy;
     placer.check = check;
-    run_batch_with(items, &mut placer, progress, lanes)
+    let files = run_batch_with(items, &mut placer, progress, lanes);
+    let history = placer.published.into_iter().filter_map(|at| looks.get_mut(at)?.take()).collect();
+    PublishedBatch { files, history }
 }
 
 /// The error of a batch of several photos whose results `files` ([`run_batch`]) are all errors: it is no success, however

@@ -66,6 +66,7 @@ pub struct Prepared {
     items: Vec<(String, RenderJob)>,
     /// Photos left off the sheet (a video has no frame yet): file name and reason.
     skipped: Vec<(String, String)>,
+    pub history: Vec<crate::export::HistoryExport>,
 }
 
 pub struct Document {
@@ -110,13 +111,17 @@ pub fn prepare(session: &mut Session, p: &Value) -> Result<Prepared, String> {
     if printable.len().div_ceil(options.columns * options.rows) > 100 {
         return Err("contact sheets are limited to 100 pages; increase the grid size or select fewer photos".into());
     }
-    let mut items = Vec::with_capacity(printable.len());
-    for id in printable {
-        let name = session.catalog.photo(id).ok_or("no such photo")?.file_name.clone();
-        let job = session.export_job(id, l.cell_w - 16, l.cell_h - 48, OutputSpace::Srgb, OutputDepth::U8)?;
-        items.push((name, job));
-    }
-    Ok(Prepared { options, items, skipped })
+    let (items, history) = session.prepare_settled(&printable, |session| {
+        let mut items = Vec::with_capacity(printable.len());
+        let history = printable.iter().filter_map(|&id| session.prepare_history_export(id)).collect();
+        for &id in &printable {
+            let name = session.catalog.photo(id).ok_or("no such photo")?.file_name.clone();
+            let job = session.export_job(id, l.cell_w - 16, l.cell_h - 48, OutputSpace::Srgb, OutputDepth::U8)?;
+            items.push((name, job));
+        }
+        Ok((items, history))
+    })?;
+    Ok(Prepared { options, items, skipped, history })
 }
 
 impl Prepared {
