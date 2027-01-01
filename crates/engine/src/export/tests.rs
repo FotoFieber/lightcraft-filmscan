@@ -806,8 +806,7 @@ fn batch_watermarks_render_each_caption_even_when_file_metadata_is_omitted() {
     let pixels = |photo: Exported| lightcraft_codecs::decode_thumbnail(&photo.bytes, 512).unwrap().image.data;
     for (i, job) in jobs.into_iter().enumerate() {
         let id = job.photo;
-        let Ran::Exported(rendered) = job.run().unwrap() else { panic!("a rendered photo exports") };
-        let rendered = pixels(rendered);
+        let rendered = pixels(job.run().unwrap());
         // Compare with both captions on the same photo. GPU and CPU renders may differ by an LSB.
         let mut difference = |caption| {
             let reference = pixels(export_photo(&mut s, id, &options(caption), i + 1).unwrap());
@@ -1578,7 +1577,7 @@ fn prepared_deep_exports_keep_the_encoded_dimensions_and_depth() {
             // A 96-pixel RGB row does not fit, so the export must use the CPU render.
             lightcraft_gpu::inject_fault(lightcraft_gpu::Fault::Limit(1 << 10));
         }
-        let Ok(Ran::Exported(file)) = prepared.run() else { panic!("the photo was not exported") };
+        let file = prepared.run().unwrap();
         if gpu {
             assert!(file.gpu_fallback.as_deref().is_some_and(|why| why.contains("limit")));
         }

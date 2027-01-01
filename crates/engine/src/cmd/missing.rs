@@ -402,6 +402,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
                 content_hash: None,
                 preview_only: ph.preview_only.clone(),
                 preview_checked: ph.content_stamp().to_owned(),
+                duration: None,
             });
         }
         ops.extend(convert::forget_fuji_recipe_op(ph));

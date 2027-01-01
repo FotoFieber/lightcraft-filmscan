@@ -583,7 +583,6 @@ fn the_format_and_method_choices_reach_the_crop_command() {
     let text = crop_and_toast(&mut h);
     assert_ne!(crop(&h), before);
     assert!(text.contains("from the film holder"), "{text}");
-
 }
 
 /// A blank frame of film base has no tonal range to measure: the menu entry still converts it and

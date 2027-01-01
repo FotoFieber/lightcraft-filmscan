@@ -44,13 +44,7 @@ pub fn output_size(p: &lightcraft_catalog::Photo, o: &ExportOptions) -> (usize, 
 /// Render photo `id` at the requested size and encode it (or copy / convert its original for
 /// [`ExportFormat::Original`] / [`ExportFormat::Dng`]).
 pub fn export_photo(session: &mut crate::Session, id: lightcraft_catalog::PhotoId, o: &ExportOptions, seq: usize) -> Result<Exported, String> {
-    let prepared = prepare_export(session, id, o, seq)?;
-    let name = prepared.file_name.clone();
-    match prepared.run()? {
-        Ran::Exported(e) => Ok(e),
-        Ran::Skipped(why) => Err(format!("{name}: {why}")),
-        Ran::Original { .. } => Err(format!("{name}: a streaming original requires a file destination")),
-    }
+    prepare_export(session, id, o, seq)?.run()
 }
 
 /// One photo's export, set up from the session ([`prepare_export`]). [`PreparedExport::run`] does
@@ -635,6 +629,7 @@ impl PreparedExport {
                 _ => None,
             }),
             Work::File { path, .. } => Some(path),
+            Work::Skip(_) => None,
         }
     }
 
@@ -707,11 +702,15 @@ impl PreparedExport {
         })?
     }
 
-    /// Run the prepared export: the encoded bytes to write, or (for a video in a rendered
-    /// format) the reason the batch leaves it out.
-    pub fn run(self) -> Result<Ran, String> {
+    /// Produce an encoded file in memory. A video can be returned in Original format.
+    pub fn run(self) -> Result<Exported, String> {
         let _held = crate::memory::export_gate().acquire(self.weight);
-        self.run_with_copy(false)
+        let name = self.file_name.clone();
+        match self.run_with_copy(false)? {
+            Ran::Exported(exported) => Ok(exported),
+            Ran::Skipped(why) => Err(format!("{name}: {why}")),
+            Ran::Original { .. } => Err(format!("{name}: a streaming original requires a file destination")),
+        }
     }
 
     pub(super) fn run_with_copy(self, streaming: bool) -> Result<Ran, String> {
@@ -719,7 +718,21 @@ impl PreparedExport {
         match self.work {
             Work::Skip(why) => Ok(Ran::Skipped(why)),
             Work::Render(w) => w.render(file_name, &mut || Ok(true))?().map(Ran::Exported),
-            Work::File { path, read, packet, dng, infrared, offset, quality, lossy_edge, label, size, remove_location, video_size, locations_unknown } => {
+            Work::File {
+                path,
+                read,
+                packet,
+                dng,
+                infrared,
+                offset,
+                quality,
+                lossy_edge,
+                label,
+                size,
+                remove_location,
+                video_size,
+                locations_unknown,
+            } => {
                 // (as Convert to DNG does; said here, so the rest of a batch is still exported)
                 if infrared && dng.is_some() {
                     return Err(format!(
@@ -739,6 +752,7 @@ impl PreparedExport {
                             location_removed: locations_unknown.map(str::to_string),
                             limit_quality: None,
                             transparency_warning: None,
+                            exposure_warning: None,
                         },
                         source: path,
                         remove_location,

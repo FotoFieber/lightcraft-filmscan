@@ -24,14 +24,16 @@ pub fn check_buffered_original_size(size: u64) -> Result<(), String> {
     check_original_buffer_capacity(size, crate::memory::total_ram())
 }
 
-fn check_original_buffer_capacity(size: u64, ram: Option<usize>) -> Result<(), String> {
-    let bytes = usize::try_from(size).ok().filter(|n| *n <= isize::MAX as usize).ok_or("original exceeds this platform's buffer capacity")?;
+fn check_original_buffer_capacity(size: u64, ram: Option<u64>) -> Result<(), String> {
+    if usize::try_from(size).map_or(true, |n| n > isize::MAX as usize) {
+        return Err("original exceeds this platform's buffer capacity".into());
+    }
     if let Some(ram) = ram
-        && bytes > ram
+        && size > ram
     {
         return Err(format!(
             "this original buffer needs {} MiB, exceeding this computer's {} MiB of physical RAM; use destination-backed Original export",
-            bytes.div_ceil(1 << 20),
+            size.div_ceil(1 << 20),
             ram / (1 << 20)
         ));
     }

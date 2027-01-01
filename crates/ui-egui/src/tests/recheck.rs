@@ -548,7 +548,8 @@ fn locating_a_raw_names_the_photo_that_stays_preview_only() {
             let r = s.execute("photo.virtualCopy", &json!({"ids": [id.0]})).unwrap();
             // the photo itself is developed already
             let (width, height, file_size, content_hash) = (stale.width, stale.height, stale.file_size, stale.content_hash.clone());
-            let ready = Op::SetContent { id, width, height, file_size, content_hash, preview_only: None, preview_checked: String::new() };
+            let ready =
+                Op::SetContent { id, width, height, file_size, content_hash, preview_only: None, preview_checked: String::new(), duration: None };
             s.catalog.apply(ready).unwrap();
             PhotoId(r["ids"][0].as_u64().unwrap())
         });

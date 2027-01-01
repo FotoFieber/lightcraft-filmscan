@@ -436,10 +436,8 @@ fn original_video_buffers_use_current_size_and_streaming_preserves_the_clip() {
     source.write_all(b"mdat").unwrap();
     drop(source);
     assert!(s.catalog.photo(id).unwrap().file_size < streamed_len, "the catalog size is deliberately stale");
-    match prepared.run().unwrap() {
-        crate::export::Ran::Exported(e) => assert_eq!(e.bytes.len() as u64, streamed_len),
-        _ => panic!("a grown original must still export"),
-    }
+    let e = prepared.run().unwrap();
+    assert_eq!(e.bytes.len() as u64, streamed_len);
     if let Some(ram) = crate::memory::total_ram() {
         std::fs::OpenOptions::new().write(true).open(&path).unwrap().set_len(ram as u64 + 1).unwrap();
         let error = export_photo(&mut s, id, &o, 1).err().unwrap();
