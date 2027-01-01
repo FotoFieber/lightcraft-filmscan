@@ -66,7 +66,6 @@ pub mod mixer_stage;
 #[rustfmt::skip]
 mod mixer_stage_model;
 pub mod negative;
-pub mod negative_frame;
 pub mod nrc_joint;
 pub mod optics;
 pub mod output;

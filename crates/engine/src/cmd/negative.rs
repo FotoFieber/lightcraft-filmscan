@@ -8,8 +8,7 @@ use lightcraft_geom::CropGeometry;
 use lightcraft_pipeline::negative::film::{Format, Look, Method, Preset, Tone, WbPreset};
 use serde_json::{Value, json};
 
-use super::negative_camera::{RollBases, scan_exposure};
-use super::{CommandSpec, bad, cmd, f64_req, has_active, has_selection, negative_camera, str_param};
+use super::{CommandSpec, bad, cmd, f64_req, has_active, has_selection, str_param};
 use crate::media::{FailedScan, FlatScan, LearnedFacts, NegativeFrame, SourceLevel};
 use crate::{PhotoId, Result, Session};
 
@@ -883,8 +882,6 @@ impl ConvertRun {
 pub struct RollPlan {
     neutral: bool,
     before: Vec<(crate::PhotoId, std::sync::Arc<DevelopSettings>)>,
-    /// The film bases the frames are measured relative to, when their rebates showed them.
-    bases: Option<RollBases>,
     reads: Vec<crate::media::FrameRead>,
     unchanged: Unchanged,
 }
@@ -920,9 +917,7 @@ impl RollPlan {
         let wanted: Vec<_> = before.iter().map(|(id, d)| (*id, Some(d.clone()))).collect();
         let reads = s.frame_reads(&wanted, SCAN);
         let unchanged = Unchanged::of(s, before.clone());
-        let light = |id| s.catalog.photo(id).and_then(|p| scan_exposure(&p.meta));
-        let bases = RollBases::of(&before.iter().map(|(id, d)| (&**d, light(*id))).collect::<Vec<_>>());
-        Ok(RollPlan { neutral, before, bases, reads, unchanged })
+        Ok(RollPlan { neutral, before, reads, unchanged })
     }
 
     /// How many frames [`RollPlan::run`] reads.
@@ -938,7 +933,6 @@ impl RollPlan {
         let mut roll = lightcraft_pipeline::negative::RollMeasure::new(self.neutral);
         let (mut used, mut skipped) = (Vec::new(), Vec::new());
         let before = &self.before;
-        let bases = self.bases.as_ref();
         let learned = read_batches(
             &reads,
             cancel,
@@ -950,13 +944,7 @@ impl RollPlan {
             },
             |i, got| {
                 let (id, d) = &before[i];
-                let border = d.negative.measure_border;
-                let added = got.and_then(|framed| framed).and_then(|f| match bases.and_then(|b| b.get(i)) {
-                    None => roll.add(&f, border),
-                    Some(b) if b.samples => roll.add_relative(&f, border, b.base),
-                    Some(_) => Ok(()),
-                });
-                match added {
+                match got.and_then(|framed| framed).and_then(|f| roll.add(&f, d.negative.measure_border)) {
                     Ok(()) => used.push(*id),
                     Err(why) => skipped.push((*id, why)),
                 }
@@ -978,19 +966,16 @@ impl RollRun {
     pub fn apply(self, s: &mut Session) -> Result<Value> {
         let c = "develop.negativeRoll";
         let RollRun { plan, used, skipped, measured, learned } = self;
-        let RollPlan { neutral, before, bases, unchanged, .. } = plan;
+        let RollPlan { neutral, before, unchanged, .. } = plan;
         unchanged.check(s, c)?;
         s.learn_from_reads(&learned);
         let m = measured?;
-        // the roll's levels on the frame's own film base
-        let of_frame = |i| bases.as_ref().and_then(|b| b.get(i)).map_or(m, |b| b.measurement(m));
         let ops: Vec<_> = before
             .iter()
-            .enumerate()
-            .filter(|(_, (id, _))| used.contains(id))
-            .filter_map(|(i, (id, d))| {
+            .filter(|(id, _)| used.contains(id))
+            .filter_map(|(id, d)| {
                 let mut next = (**d).clone();
-                next.negative.measured = Some(of_frame(i));
+                next.negative.measured = Some(m);
                 next.negative.measure_neutral = neutral;
                 (next != **d).then(|| s.develop_op(*id, next, "Measure Roll")).flatten()
             })
@@ -1001,7 +986,7 @@ impl RollRun {
         Ok(json!({
             "measured": used.iter().map(|id| id.0).collect::<Vec<_>>(),
             "skipped": not_measured_json(&skipped),
-            "measurement": before.iter().position(|(id, _)| used.contains(id)).map_or(m, of_frame),
+            "measurement": m,
             "balance": if neutral { "neutral" } else { "scene" },
         }))
     }
@@ -1011,18 +996,13 @@ impl RollRun {
 pub(super) struct FrameAsk {
     /// How far the crop is inset from the frame's edges, in percent of the shorter side.
     margin: f64,
-    /// `None`: the Film edge method, a detector of the pipeline ([`negative_camera`]).
-    method: Option<Method>,
+    method: Method,
     format: Option<Format>,
 }
 
 /// A photo's settings cropped to the frame found on its scan, and measured there when it is converted.
 pub(super) struct FrameFound {
     pub settings: DevelopSettings,
-    /// The film base the Film edge method read on a negative's rebate.
-    pub base: Option<[f64; 3]>,
-    /// A converted negative found by the Film edge method: the frames of a roll are compared.
-    pub comparable: bool,
     /// The result but for the crop.
     pub report: Value,
 }
@@ -1047,12 +1027,9 @@ impl FrameAsk {
             },
         };
         let method = match p.get("method") {
-            None | Some(Value::Null) => Some(Method::Auto),
-            Some(Value::String(m)) if m == negative_camera::METHOD => None,
-            Some(Value::String(m)) => {
-                Some(Method::from_name(m).ok_or_else(|| bad(c, format!("unknown method {m} (auto, holder, picture or camera)")))?)
-            }
-            Some(m) => return Err(bad(c, format!("unknown method {m} (auto, holder, picture or camera)"))),
+            None | Some(Value::Null) => Method::Auto,
+            Some(Value::String(m)) => Method::from_name(m).ok_or_else(|| bad(c, format!("unknown method {m} (auto, holder or picture)")))?,
+            Some(m) => return Err(bad(c, format!("unknown method {m} (auto, holder or picture)"))),
         };
         let format = match p.get("format") {
             None | Some(Value::Null) => None,
@@ -1067,9 +1044,6 @@ impl FrameAsk {
 
     /// `before` cropped to the frame found on its scan `src`, or why there is none.
     pub(super) fn crop(&self, src: &lightcraft_raster::Rgb32f, before: &DevelopSettings, c: &str) -> Result<FrameFound> {
-        let Some(method) = self.method else {
-            return negative_camera::crop(src, before, self.margin / 100.0, self.format, c);
-        };
         // the oriented scan, whatever the crop is now
         let mut d = before.clone();
         let o = src.oriented(d.orientation);
@@ -1079,7 +1053,7 @@ impl FrameAsk {
         // holes in it, and can be the brightness of a hole.
         let known = d.negative.base.map(|b| b.map(|v| v as f32));
         let margin = (self.margin / 100.0) as f32;
-        let find = |base| lightcraft_pipeline::negative::film::find_frame(&pixels, o.width, o.height, base, margin, self.format, method);
+        let find = |base| lightcraft_pipeline::negative::film::find_frame(&pixels, o.width, o.height, base, margin, self.format, self.method);
         // A base that finds no frame is not the end: the scan's own base is tried, and the result says so.
         let mut note = None;
         let frame = match known.map(|b| find(Some(b))) {
@@ -1090,10 +1064,10 @@ impl FrameAsk {
                     f
                 }
                 Err(e) => {
-                    return Err(bad(c, format!("{e} (method tried: {}; with the picked film base: {picked})", method.name())));
+                    return Err(bad(c, format!("{e} (method tried: {}; with the picked film base: {picked})", self.method.name())));
                 }
             },
-            None => find(None).map_err(|e| bad(c, format!("{e} (method tried: {})", method.name())))?,
+            None => find(None).map_err(|e| bad(c, format!("{e} (method tried: {})", self.method.name())))?,
         };
         let (w, h) = (o.width as f64, o.height as f64);
         let [x0, y0, x1, y1] = frame.rect.map(f64::from);
@@ -1129,7 +1103,7 @@ impl FrameAsk {
         if let Some(note) = note {
             out["note"] = json!(note);
         }
-        Ok(FrameFound { settings: d, base: None, comparable: false, report: out })
+        Ok(FrameFound { settings: d, report: out })
     }
 }
 
@@ -1202,7 +1176,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Crop to Frame",
             [],
             None,
-            "{margin?: 0..10 (% of the shorter side the crop is inset from the frame's edges, default 1), method?: auto|holder|picture|camera (default auto), format?: auto|35mm|half|pano|6x4.5|6x6|6x7|6x8|6x9 (default auto)} — finds the exposed frame of the film scan (turned by up to 10°) and crops to it, setting the crop and the straighten angle. holder reads the film's geometry (strip edges, sprocket holes, the format's frame size, so it needs the holder and film border in view) and declines when unsure; picture reads the picture against the film base (for scans with no film structure, such as a flatbed scan of one frame); auto tries holder, then picture when holder finds no film structure (also a 120 strip whose edges it finds but whose frame size it can't establish); a strip whose frames holder places but can't choose between, or whose nearest frame is blank, is declined; camera is for camera scans with a dark holder or rebate in view: it finds the picture's own edges and takes the film base from the rebate into the measurement (with Convert Negative off it reads the scan as a slide); auto never uses it. format states the film format for holder and camera (auto detects it). With Convert Negative on, the scan is measured again inside the new crop in the same step. Only the active photo changes, with Auto Sync on too. An error while a slider drag is open on the photo (develop.endInteraction or develop.cancelInteraction first). A picked film base that finds no frame is dropped for the base estimated from the scan (`note` says so). A crop that can't be measured keeps the frame found and drops the old measurement (`notMeasured`: the reason). No clear frame: an error naming the method tried, nothing changes → {rect, angle, measured, method: holder|picture|camera, film?: negative|slide and base?: [r, g, b] (camera), format?, confidence?, notMeasured?, note?}",
+            "{margin?: 0..10 (% of the shorter side the crop is inset from the frame's edges, default 1), method?: auto|holder|picture (default auto), format?: auto|35mm|half|pano|6x4.5|6x6|6x7|6x8|6x9 (default auto)} — finds the exposed frame of the film scan (turned by up to 10°) and crops to it, setting the crop and the straighten angle. holder reads the film's geometry (strip edges, sprocket holes, the format's frame size, so it needs the holder and film border in view) and declines when unsure; picture reads the picture against the film base (for scans with no film structure, such as a flatbed scan of one frame); auto tries holder, then picture when holder finds no film structure (also a 120 strip whose edges it finds but whose frame size it can't establish); a strip whose frames holder places but can't choose between, or whose nearest frame is blank, is declined. format states the film format for holder (auto detects it). With Convert Negative on, the scan is measured again inside the new crop in the same step. Only the active photo changes, with Auto Sync on too. An error while a slider drag is open on the photo (develop.endInteraction or develop.cancelInteraction first). A picked film base that finds no frame is dropped for the base estimated from the scan (`note` says so). A crop that can't be measured keeps the frame found and drops the old measurement (`notMeasured`: the reason). No clear frame: an error naming the method tried, nothing changes → {rect, angle, measured, method: holder|picture, format?, confidence?, notMeasured?, note?}",
             has_active,
             |s, p| {
                 let c = "crop.toFilmFrame";

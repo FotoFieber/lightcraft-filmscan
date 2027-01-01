@@ -43,7 +43,6 @@ mod merge;
 pub mod metadata;
 pub mod missing;
 pub mod negative;
-mod negative_camera;
 pub mod negative_frames;
 pub(crate) use negative::{SCAN, choice_needs_measuring, converts_alike, measure_read, remeasure_for_choice};
 mod organize;

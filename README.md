@@ -14,11 +14,9 @@ we offer them to LightCraft as pull requests; we can't promise that or when they
 
 For film scans, in the Convert Negative panel:
 
-- **Crop to Frame** has a fourth method, **Film edge**, for film scanned with a camera. It also reads the film base on the
-  frame's border.
 - **Crop Selection to Frame** crops every selected scan to its own frame.
-- **Measure Selection as a Roll** measures each frame relative to its own film base, when the Film edge method found it.
-- **Even Out Exposure** corrects the frames of a roll that come out much too bright or too dark.
+- The tool strip has a button that opens the panel.
+- The whole scan shows while the film base is picked.
 
 Beyond film scans:
 

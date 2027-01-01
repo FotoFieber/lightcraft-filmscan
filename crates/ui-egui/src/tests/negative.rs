@@ -528,13 +528,6 @@ fn the_format_and_method_choices_reach_the_crop_command() {
     assert_ne!(crop(&h), before);
     assert!(text.contains("from the film holder"), "{text}");
 
-    // Film edge finds it too, and says so
-    h.request("edit.undo", json!({}), T);
-    h.settle(SETTLE);
-    choose(&mut h, "negative-frameMethod", "camera");
-    let text = crop_and_toast(&mut h);
-    assert_ne!(crop(&h), before);
-    assert!(text.contains("from the film edge") && !text.contains("slide"), "{text}");
 }
 
 /// A blank frame of film base has no tonal range to measure: the menu entry still converts it and
@@ -881,7 +874,7 @@ fn the_crop_selection_button_crops_every_frame_in_the_background() {
     h.request("ui.menu.invoke", json!({"command": "photo.convertNegative"}), T);
     finish_job(&mut h.app, crate::negative_task::CONVERT_LABEL);
     h.settle(SETTLE);
-    choose(&mut h, "negative-frameMethod", "camera");
+    choose(&mut h, "negative-frameMethod", "picture");
     let crop = |h: &Headless, id: u64| h.app.session.develop_of(lightcraft_catalog::PhotoId(id)).unwrap().crop.geometry;
     let full = lightcraft_geom::CropGeometry::default();
     let before: Vec<_> = ids.iter().map(|id| crop(&h, *id)).collect();

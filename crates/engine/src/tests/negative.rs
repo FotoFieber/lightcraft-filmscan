@@ -2088,72 +2088,6 @@ fn crop_to_frame_only_crops_when_the_conversion_is_off() {
     assert!(tight.rect.width() > wide.rect.width(), "a smaller margin crops closer: {tight:?} vs {wide:?}");
 }
 
-/// The Film edge method crops to the picture and puts the film base it sees on the rebate, brighter than anything
-/// inside the crop, into the measurement, where it applies without a pick and in Simple.
-#[test]
-fn the_camera_method_crops_and_measures_with_the_base_of_the_rebate() {
-    let base = |s: &Session| negative(s).measured.expect("measured").base;
-    let mut s = Session::with_demo();
-    insert_film_scan(&mut s, Some(FRAME), 2.0);
-    s.execute("develop.negative", &json!({})).unwrap();
-    let before = s.develop_of(s.active().unwrap()).unwrap();
-    let r = s.execute("crop.toFilmFrame", &json!({"method": "camera"})).unwrap();
-    assert_eq!((&r["method"], &r["film"], &r["measured"]), (&json!("camera"), &json!("negative"), &json!(true)), "{r}");
-    let g = crop_of(&s);
-    assert!(inside_frame(&g, 2.0) && g.rect.width() * g.rect.height() > 0.9 * 0.7 * 0.6, "{g:?}");
-    assert!((g.angle - 2.0).abs() < 0.5, "{g:?}");
-    let n = negative(&s);
-    assert!(!n.advanced && n.base.is_none(), "no pick of the user's is made up: {n:?}");
-    let of_rebate = base(&s);
-    // the rebate as the Film Base Selector reads it there
-    let mut picked = Session::with_demo();
-    insert_film_scan(&mut picked, Some(FRAME), 2.0);
-    picked.execute("develop.negativePick", &json!({"x": 0.1, "y": 0.5})).unwrap();
-    let rebate = negative(&picked).base.expect("picked");
-    assert!(of_rebate.iter().zip(rebate).all(|(a, b)| (a - b).abs() < 0.06), "{of_rebate:?} vs {rebate:?}");
-    s.execute("develop.negative", &json!({"measure": true})).unwrap();
-    assert!(base(&s)[1] < of_rebate[1], "the crop alone shows no rebate");
-    s.execute("edit.undo", &json!({})).unwrap();
-    s.execute("edit.undo", &json!({})).unwrap();
-    assert_eq!(s.develop_of(s.active().unwrap()).unwrap(), before, "one undo step for crop and measurement");
-}
-
-/// A slide is no negative: with the conversion off the Film edge method looks for a picture against dark rebate, only
-/// crops, and says what it took the scan for.
-#[test]
-fn the_camera_method_reads_the_scan_as_a_slide_when_the_conversion_is_off() {
-    use crate::media::SourceLevel;
-    let mut s = Session::with_demo();
-    let (w, h) = (900usize, 600usize);
-    let img = lightcraft_raster::Rgb32f::from_fn(w, h, |x, y| {
-        let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
-        let hole = |cy: f32| ((x - 40.0).rem_euclid(56.0) - 28.0).powi(2) / 100.0 + (y - cy).powi(2) / 196.0 < 1.0;
-        let v = if !(20.0..580.0).contains(&y) {
-            0.0005
-        } else if hole(45.0) || hole(555.0) {
-            0.9
-        } else if !(120.0..780.0).contains(&x) || !(90.0..510.0).contains(&y) {
-            0.012
-        } else {
-            0.25 + 0.2 * ((x / 41.0).sin() + (y / 29.0).cos() + ((x + y) / 53.0).sin()) / 3.0
-        };
-        [v, v, v * 0.9]
-    });
-    let id = s.active().unwrap();
-    s.media.insert_with_info(id, SourceLevel::Preview, std::sync::Arc::new(img), lightcraft_pipeline::SourceInfo { raw: true, ..Default::default() });
-    let r = s.execute("crop.toFilmFrame", &json!({"method": "camera"})).unwrap();
-    assert_eq!((&r["film"], &r["measured"]), (&json!("slide"), &json!(false)), "{r}");
-    let (g, want) = (crop_of(&s).rect, [120.0 / 900.0, 90.0 / 600.0, 780.0 / 900.0, 510.0 / 600.0]);
-    assert!([g.x0, g.y0, g.x1, g.y1].iter().zip(want).all(|(a, b)| (a - b).abs() < 0.03), "{g:?}");
-    assert!(!negative(&s).enabled);
-    // no frame: an error that says how the scan was read, and nothing changes
-    insert_film_scan(&mut s, None, 0.0);
-    let kept = crop_of(&s);
-    let e = s.execute("crop.toFilmFrame", &json!({"method": "camera"})).unwrap_err().to_string();
-    assert!(e.contains("slide"), "{e}");
-    assert_eq!(crop_of(&s), kept);
-}
-
 /// Crop Selection to Frame crops each photo on its own scan in one undo step, leaves a photo that has a crop alone, and says
 /// which photo showed no frame.
 #[test]
@@ -2174,7 +2108,7 @@ fn crop_selection_to_frame_crops_each_scan_and_keeps_a_crop_that_is_there() {
     let all: Vec<u64> = ids.iter().map(|id| id.0).collect();
     s.execute("library.select", &json!({"ids": all, "active": all[0]})).unwrap();
     s.execute("develop.negative", &json!({"photos": all[..2]})).unwrap();
-    for method in ["camera", "picture"] {
+    for method in ["auto", "picture"] {
         let commits = s.commits();
         let r = s.execute("crop.toFilmFrames", &json!({"method": method})).unwrap();
         assert_eq!(s.commits(), commits + 1, "one undo step: {r}");
@@ -2191,7 +2125,7 @@ fn crop_selection_to_frame_crops_each_scan_and_keeps_a_crop_that_is_there() {
     // nothing to crop, and nothing found: errors that change nothing
     for (id, why) in [(all[2], "crop already"), (all[3], "no frame found")] {
         let commits = s.commits();
-        let e = s.execute("crop.toFilmFrames", &json!({"photos": [id], "method": "camera"})).unwrap_err().to_string();
+        let e = s.execute("crop.toFilmFrames", &json!({"photos": [id]})).unwrap_err().to_string();
         assert!(e.contains(why), "{e}");
         assert_eq!(s.commits(), commits);
     }
@@ -2741,40 +2675,6 @@ fn frames_of_a_roll_render_a_shared_patch_closer_with_the_roll_measurement() {
     let pooled = spread(&s);
     assert!(own > 0.05, "each frame's own levels move the patch: {own}");
     assert!(pooled < own * 0.1, "the roll's levels keep it where it was: {pooled} against {own}");
-}
-
-/// Frames whose rebate showed the film base are measured relative to it: scans of one scene exposed differently come out
-/// alike, and each keeps black at its own base.
-#[test]
-fn a_roll_with_film_bases_from_the_rebate_measures_relative_to_them() {
-    let light = [1.0f32, 0.6, 0.8];
-    let scan = |k: f32| {
-        let mut f = roll_frame(0.0);
-        f.data.iter_mut().for_each(|v| *v = v.map(|c| c * k));
-        f
-    };
-    let (mut s, ids) = roll(light.iter().map(|k| scan(*k)).collect());
-    s.execute("develop.negative", &json!({"photos": ids})).unwrap();
-    // as the Film edge method stores it: the rebate, brighter than the crop, is base and black
-    let rebate = |k: f32| lightcraft_pipeline::negative::scan_colour(BASE.map(|v| v * k)).map(|v| v * 0.99);
-    for (id, k) in ids.iter().zip(light) {
-        let mut d = (*s.develop_of(crate::PhotoId(*id)).unwrap()).clone();
-        let m = d.negative.measured.as_mut().unwrap();
-        (m.base, m.black) = (rebate(k), rebate(k).map(|v| v * (1.0 + 1e-9)));
-        s.set_develop(crate::PhotoId(*id), d, "base").unwrap();
-    }
-    let r = s.execute("develop.negativeRoll", &json!({})).unwrap();
-    assert_eq!(r["measured"], json!(ids), "{r}");
-    let first = measured(&s, ids[0]);
-    for (id, k) in ids.iter().zip(light) {
-        let m = measured(&s, *id);
-        assert_eq!(m.base, rebate(k), "the frame's own base");
-        assert!(m.black.iter().zip(m.base).all(|(a, b)| (a - b).abs() < 1e-6), "black at the base: {m:?}");
-        assert_eq!(m.balance, first.balance);
-        for ch in 0..3 {
-            assert!((m.white[ch] / m.base[ch] - first.white[ch] / first.base[ch]).abs() < 1e-6, "one density range: {m:?} {first:?}");
-        }
-    }
 }
 
 /// Frame `id` of `s` converted, then left with the conversion on and no measurement (as a pasted conversion leaves it).

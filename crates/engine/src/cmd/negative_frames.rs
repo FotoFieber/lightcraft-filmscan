@@ -1,5 +1,5 @@
 //! Crop Selection to Frame (`crop.toFilmFrames`): Crop to Frame on several photos, each on its own scan, one undo step.
-//! Frames of a roll scanned in one holder sit alike on their scans, so an edge the Film edge method found far off the
+//! Frames of a roll scanned in one holder sit alike on their scans, so an edge found far off the
 //! others' is moved to where the roll has it ([`agree`]).
 
 use std::sync::Arc;
@@ -10,8 +10,10 @@ use lightcraft_geom::{CropGeometry, Orientation, Rect};
 use lightcraft_raster::Rgb32f;
 use serde_json::{Value, json};
 
-use super::negative::{FrameAsk, FrameFound, SCAN, Unchanged, not_measured_json, photos_param, read_batches, reason, refuse_during_drag};
-use super::{CommandSpec, bad, cmd, has_selection, negative_camera};
+use super::negative::{
+    FrameAsk, FrameFound, SCAN, Unchanged, not_measured_json, photos_param, read_batches, reason, refuse_during_drag, try_measure_scan,
+};
+use super::{CommandSpec, bad, cmd, has_selection};
 use crate::media::FrameRead;
 use crate::{PhotoId, Result, Session};
 
@@ -151,10 +153,10 @@ fn edges(r: Rect) -> [f64; 4] {
 }
 
 /// The frames with one edge far off the roll's (a dark scene taken for rebate, a beam for the frame's edge) and three on
-/// it, by index, each with that edge moved to the roll's. Per orientation, among the comparable frames.
+/// it, by index, each with that edge moved to the roll's. Per orientation, among the converted negatives.
 fn agree(found: &[(PhotoId, FrameFound)]) -> Vec<(usize, Rect)> {
     let mut groups: Vec<(Orientation, Vec<(usize, [f64; 4])>)> = Vec::new();
-    for (i, (_, f)) in found.iter().enumerate().filter(|(_, (_, f))| f.comparable) {
+    for (i, (_, f)) in found.iter().enumerate().filter(|(_, (_, f))| lightcraft_pipeline::negative::enabled(&f.settings)) {
         let e = edges(f.settings.crop.geometry.rect);
         let o = f.settings.orientation;
         match groups.iter_mut().find(|(g, _)| *g == o) {
@@ -200,7 +202,7 @@ fn move_to(src: &Rgb32f, f: &mut FrameFound, rect: Rect) -> bool {
     if widens_onto_blank(src, &d, own.rect) {
         return false;
     }
-    let Ok(Ok(m)) = negative_camera::measured(src, &d, f.base, COMMAND) else { return false };
+    let Ok(Ok(m)) = try_measure_scan(src, &d, d.negative.measure_border, d.negative.measure_neutral, COMMAND) else { return false };
     d.negative.measured = Some(m);
     f.settings = d;
     f.report["measured"] = json!(true);
@@ -252,7 +254,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Crop Selection to Frame",
             [],
             None,
-            "{photos?: [photo ids] (or `ids`, or one `id`; default: the selection), margin?, method?, format?: as for crop.toFilmFrame} — Crop to Frame on each photo's own scan, in one undo step. A photo that has a crop already is left alone (`croppedAlready`), one with no clear frame too (`failed`). With method camera and at least 4 converted frames of one orientation, a crop edge far off the others' moves to where they have it, when the frame's other three edges fit theirs (`agreed`). An error while a slider drag is in progress on one of the photos (end or cancel it first), when every photo has a crop, and when no photo has a clear frame; nothing changes then → {cropped: [{id, …as crop.toFilmFrame}], croppedAlready: [ids], failed: [{id, reason}], notMeasured: [{id, reason}], agreed: [ids]}",
+            "{photos?: [photo ids] (or `ids`, or one `id`; default: the selection), margin?, method?, format?: as for crop.toFilmFrame} — Crop to Frame on each photo's own scan, in one undo step. A photo that has a crop already is left alone (`croppedAlready`), one with no clear frame too (`failed`). With at least 4 converted frames of one orientation, a crop edge far off the others' moves to where they have it, when the frame's other three edges fit theirs (`agreed`). An error while a slider drag is in progress on one of the photos (end or cancel it first), when every photo has a crop, and when no photo has a clear frame; nothing changes then → {cropped: [{id, …as crop.toFilmFrame}], croppedAlready: [ids], failed: [{id, reason}], notMeasured: [{id, reason}], agreed: [ids]}",
             has_selection,
             |s, p| {
                 let never = AtomicBool::new(false);
@@ -269,7 +271,8 @@ mod tests {
     fn frame(r: [f64; 4]) -> FrameFound {
         let mut settings = DevelopSettings::default();
         settings.crop.geometry = CropGeometry { rect: Rect::new(r[0], r[1], r[2], r[3]), angle: 0.0 };
-        FrameFound { settings, base: Some([0.6, 0.3, 0.1]), comparable: true, report: json!({}) }
+        settings.negative.enabled = true;
+        FrameFound { settings, report: json!({}) }
     }
 
     fn found(frames: &[[f64; 4]]) -> Vec<(PhotoId, FrameFound)> {
@@ -284,10 +287,10 @@ mod tests {
         let moved = agree(&found(&ROLL));
         let [(2, r)] = moved.as_slice() else { panic!("{moved:?}") };
         assert!((r.y0 - 0.01).abs() < 0.01 && r.y1 == ROLL[2][3], "only the edge that is off: {r:?}");
-        // too few frames, frames that are no camera negatives, or frames that agree on nothing: nothing moves
+        // too few frames, frames that are no negatives, or frames that agree on nothing: nothing moves
         assert!(agree(&found(&ROLL[..3])).is_empty());
         let mut slides = found(&ROLL);
-        slides.iter_mut().for_each(|(_, f)| f.comparable = false);
+        slides.iter_mut().for_each(|(_, f)| f.settings.negative.enabled = false);
         assert!(agree(&slides).is_empty());
         let mixed = [[0.1, 0.05, 0.9, 0.95], [0.25, 0.2, 0.7, 0.8], [0.0, 0.3, 0.6, 0.99], [0.4, 0.1, 0.95, 0.7], [0.05, 0.45, 0.8, 0.85]];
         assert!(agree(&found(&mixed)).is_empty());
@@ -319,8 +322,7 @@ mod tests {
         assert_eq!(last.settings, frame([0.05, 0.05, 0.7, 0.95]).settings);
         let mut dark = frame([0.05, 0.05, 0.5, 0.95]);
         assert!(move_to(&scan, &mut dark, Rect::new(0.05, 0.05, 0.68, 0.95)), "onto picture it moves");
-        let m = dark.settings.negative.measured.expect("measured in the new crop");
-        assert_eq!(Some(m.base), dark.base, "with the base of its rebate");
+        assert!(dark.settings.negative.measured.is_some(), "measured in the new crop");
         assert_eq!(dark.settings.crop.geometry.rect.x1, 0.68);
     }
 }
