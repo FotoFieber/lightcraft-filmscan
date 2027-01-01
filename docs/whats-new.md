@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Crop to Frame finds the frame on more camera scans
+- Crop to Frame in the Convert Negative panel now reads the holder and the bare film around the picture before it looks
+  at the film's size. That helps most with 120 film in a holder that covers the film's edges, 35 mm film that fills the
+  scan, and slides. Check the crop: some scans still get a wrong one or none (#6104).
+
 ### Render a photo with AI Denoise from the command line
 - `lightcraft-cli render` now develops a raw whose settings use AI Denoise. It stopped with "Denoise needs a library on
   disk" before, as it had no place for the cleaned picture; it now uses a temporary folder and removes it afterwards.
