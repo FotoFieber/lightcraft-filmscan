@@ -80,7 +80,7 @@ impl FramesPlan {
             &self.reads,
             cancel,
             progress,
-            |i, src| self.ask.crop(src, &before[i].1, COMMAND).map_err(reason),
+            |i, src, raw| self.ask.crop(src, raw, &before[i].1, COMMAND).map_err(reason),
             |i, got| match got.and_then(|f| f) {
                 Ok(f) => found.push((before[i].0, f)),
                 Err(why) => failed.push((before[i].0, why)),
@@ -93,8 +93,9 @@ impl FramesPlan {
             }
             let Some((id, f)) = found.get_mut(i) else { continue };
             // (the few frames that move are read again: a selection's scans are not all held)
-            let Some(source) = self.reads.iter().find(|r| r.id == *id).and_then(|r| r.load().ok()) else { continue };
-            if move_to(&source.image, f, rect) {
+            let Some(read) = self.reads.iter().find(|r| r.id == *id) else { continue };
+            let Ok(source) = read.load() else { continue };
+            if move_to(&source.image, read.is_raw(&source), f, rect) {
                 agreed.push(*id);
             }
         }
@@ -193,7 +194,7 @@ fn agree(found: &[(PhotoId, FrameFound)]) -> Vec<(usize, Rect)> {
 
 /// Moves `f`'s crop to `rect` and measures it there. `false`, with `f` as it was, when that takes in blank film or can't be
 /// measured.
-fn move_to(src: &Rgb32f, f: &mut FrameFound, rect: Rect) -> bool {
+fn move_to(src: &Rgb32f, raw: bool, f: &mut FrameFound, rect: Rect) -> bool {
     let own = f.settings.crop.geometry;
     let mut d = f.settings.clone();
     let o = d.orientation.swaps_axes();
@@ -202,7 +203,7 @@ fn move_to(src: &Rgb32f, f: &mut FrameFound, rect: Rect) -> bool {
     if widens_onto_blank(src, &d, own.rect) {
         return false;
     }
-    let Ok(Ok(m)) = try_measure_scan(src, &d, d.negative.measure_border, d.negative.measure_neutral, COMMAND) else { return false };
+    let Ok(Ok(m)) = try_measure_scan(src, raw, &d, d.negative.measure_border, d.negative.measure_neutral, COMMAND) else { return false };
     d.negative.measured = Some(m);
     f.settings = d;
     f.report["measured"] = json!(true);
@@ -318,10 +319,10 @@ mod tests {
             [t, 0.8 * t, 0.6 * t]
         });
         let mut last = frame([0.05, 0.05, 0.7, 0.95]);
-        assert!(!move_to(&scan, &mut last, Rect::new(0.05, 0.05, 0.95, 0.95)));
+        assert!(!move_to(&scan, false, &mut last, Rect::new(0.05, 0.05, 0.95, 0.95)));
         assert_eq!(last.settings, frame([0.05, 0.05, 0.7, 0.95]).settings);
         let mut dark = frame([0.05, 0.05, 0.5, 0.95]);
-        assert!(move_to(&scan, &mut dark, Rect::new(0.05, 0.05, 0.68, 0.95)), "onto picture it moves");
+        assert!(move_to(&scan, false, &mut dark, Rect::new(0.05, 0.05, 0.68, 0.95)), "onto picture it moves");
         assert!(dark.settings.negative.measured.is_some(), "measured in the new crop");
         assert_eq!(dark.settings.crop.geometry.rect.x1, 0.68);
     }
